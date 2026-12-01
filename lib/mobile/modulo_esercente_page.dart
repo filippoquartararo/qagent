@@ -37,15 +37,27 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
   Widget chipSiNo(String titolo, String val, Function(String) onSet) {
     final opzioni = List.of({'SI', 'NO', 'N/A'});
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        title: Text(titolo, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-        trailing: Wrap(
-          spacing: 6,
-          children: opzioni
-              .map((o) => ChoiceChip(
-                  label: Text(o), selected: val == o, onSelected: (_) => onSet(o)))
-              .toList(),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: List.of({
+            Text(
+              titolo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              children: opzioni
+                  .map((o) => ChoiceChip(
+                      label: Text(o), selected: val == o, onSelected: (_) => onSet(o)))
+                  .toList(),
+            ),
+          }),
         ),
       ),
     );
@@ -124,15 +136,30 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
             chipSiNo('Licenza TULPS Art. 86/88 Valida', licenza, (v) => setState(() => licenza = v)),
             chipSiNo('Vetrine e Oscuramento Conformi', vetrine, (v) => setState(() => vetrine = v)),
             const SizedBox(height: 10),
-            const Text('Decoro e Pulizia Sala:', style: TextStyle(fontWeight: FontWeight.bold)),
-            Wrap(
-              spacing: 8,
-              children: livelliDecoro
-                  .map((d) => ChoiceChip(
-                      label: Text(d),
-                      selected: decoro == d,
-                      onSelected: (_) => setState(() => decoro = d)))
-                  .toList(),
+            Card(
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: List.of({
+                    const Text('Decoro e Pulizia Sala:',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: livelliDecoro
+                          .map((d) => ChoiceChip(
+                              label: Text(d),
+                              selected: decoro == d,
+                              onSelected: (_) => setState(() => decoro = d)))
+                          .toList(),
+                    ),
+                  }),
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             TextField(

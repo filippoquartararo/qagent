@@ -10,11 +10,15 @@ class ModuloAwpPage extends StatefulWidget {
 }
 
 class ModuloAwpPageState extends State<ModuloAwpPage> {
+  final cercaLocaleCtrl = TextEditingController();
   final codCtrl = TextEditingController();
   final matCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
   String nullaOsta = 'SI', sigilli = 'SI', rete = 'SI', etichetta = 'SI', funz = 'SI';
   bool salvataggio = false;
+  bool caricamentoApp = false;
+  String? pklAttivo;
+  List<Map<String, dynamic>> localiTrovati = List.empty();
   List<Map<String, dynamic>> apparecchiLocale = List.empty();
   String? pkaSelezionato;
 
@@ -22,34 +26,78 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
   void initState() {
     super.initState();
     if (widget.locale != null) {
-      codCtrl.text = '${widget.locale!['id_locale'] ?? ''}';
-      caricaApparecchiDelLocale('${widget.locale!['pkl']}');
+      impostaLocale(widget.locale!);
     }
   }
 
-  Future<void> caricaApparecchiDelLocale(String pkl) async {
+  void impostaLocale(Map<String, dynamic> loc) {
+   final pklPulito = '${loc['id_locale'] ?? ''}'.trim();
+    codCtrl.text = '${loc['id_locale'] ?? ''}';
+    cercaLocaleCtrl.text = '${loc['id_locale']} - ${loc['nome']}';
+    setState(() {
+      pklAttivo = pklPulito;
+      localiTrovati = List.empty();
+      pkaSelezionato = null;
+      matCtrl.clear();
+    });
+    caricaApparecchiDelLocale(pklPulito);
+  }
+
+  Future<void> cercaLocale(String testo) async {
+    final q = testo.trim();
+    if (q.length < 2) {
+      setState(() => localiTrovati = List.empty());
+      return;
+    }
+    final res = await Supabase.instance.client
+        .from('anagrafica_locali')
+        .select()
+        .or('nome.ilike.%$q%,id_locale.ilike.%$q%,localita.ilike.%$q%')
+        .limit(10);
+    if (!mounted) return;
+    setState(() => localiTrovati = List<Map<String, dynamic>>.from(res));
+  }
+
+    Future<void> caricaApparecchiDelLocale(String pkl) async {
+    final pklCifre = pkl.replaceAll(RegExp(r'[^0-9]'), '');
+    if (pklCifre.isEmpty) return;
+    setState(() => caricamentoApp = true);
     final res = await Supabase.instance.client
         .from('anagrafica_apparecchi')
         .select()
-        .eq('fk_locale', pkl);
+        .eq('fk_locale', pklCifre);
     if (!mounted) return;
     setState(() {
       apparecchiLocale = List<Map<String, dynamic>>.from(res);
+      caricamentoApp = false;
     });
   }
+
 
   Widget chipSiNo(String titolo, String val, Function(String) onSet) {
     final opzioni = List.of({'SI', 'NO', 'N/A'});
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        title: Text(titolo, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-        trailing: Wrap(
-          spacing: 6,
-          children: opzioni
-              .map((o) => ChoiceChip(
-                  label: Text(o), selected: val == o, onSelected: (_) => onSet(o)))
-              .toList(),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: List.of({
+            Text(
+              titolo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              children: opzioni
+                  .map((o) => ChoiceChip(
+                      label: Text(o), selected: val == o, onSelected: (_) => onSet(o)))
+                  .toList(),
+            ),
+          }),
         ),
       ),
     );
@@ -71,7 +119,8 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
       if (!mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Controllo AWP salvato su Supabase!'), backgroundColor: Colors.green),
+        const SnackBar(
+            content: Text('Controllo AWP salvato su Supabase!'), backgroundColor: Colors.green),
       );
     } catch (e) {
       if (!mounted) return;
@@ -92,10 +141,48 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
           children: List.of({
             TextField(
+              controller: cercaLocaleCtrl,
+              onChanged: cercaLocale,
+              decoration: const InputDecoration(
+                labelText: 'Cerca / Seleziona Locale (Nome, Codice o Città)',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (localiTrovati.isNotEmpty)
+              Card(
+                child: Column(
+                  children: localiTrovati
+                      .map((c) => ListTile(
+                            title: Text('${c['id_locale']} - ${c['nome']}',
+                                style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text('${c['localita']} (${c['provincia']})'),
+                            onTap: () => impostaLocale(c),
+                          ))
+                      .toList(),
+                ),
+              ),
+            const SizedBox(height: 10),
+            TextField(
                 controller: codCtrl,
                 decoration:
                     const InputDecoration(labelText: 'Codice Cliente', border: OutlineInputBorder())),
             const SizedBox(height: 10),
+            if (caricamentoApp)
+              const Padding(
+                  padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator())),
+            if (pklAttivo != null && !caricamentoApp && apparecchiLocale.isEmpty)
+              Card(
+                color: Colors.amber.shade50,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Text(
+                    'Nessun apparecchio trovato per questo locale (PKL: $pklAttivo). Inserisci la matricola manualmente sotto.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ),
             if (apparecchiLocale.isNotEmpty) ...List.of({
               DropdownButtonFormField<String>(
                 value: pkaSelezionato,
@@ -105,7 +192,7 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
                   border: const OutlineInputBorder(),
                 ),
                 items: apparecchiLocale.map((a) {
-                  final idApp = '${a['identificativo'] ?? ''}'.isNotEmpty
+                  final idApp = '${a['identificativo'] ?? ''}'.trim().isNotEmpty
                       ? a['identificativo']
                       : a['codice'];
                   return DropdownMenuItem<String>(
