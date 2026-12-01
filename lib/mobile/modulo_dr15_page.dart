@@ -3,7 +3,8 @@ import 'package:signature/signature.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ModuloDr15Page extends StatefulWidget {
-  const ModuloDr15Page({super.key});
+  final Map<String, dynamic>? locale;
+  const ModuloDr15Page({super.key, this.locale});
 
   @override
   State<ModuloDr15Page> createState() => ModuloDr15PageState();
@@ -16,6 +17,15 @@ class ModuloDr15PageState extends State<ModuloDr15Page> {
   int vAssistenza = 5, vPuntualita = 5, vCommerciale = 5, vGenerale = 5;
   bool salvataggio = false;
   final firmaCtrl = SignatureController(penStrokeWidth: 3, penColor: Colors.black);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.locale != null) {
+      codCtrl.text = '${widget.locale!['id_locale'] ?? ''}';
+      nomeCtrl.text = '${widget.locale!['nome'] ?? ''}';
+    }
+  }
 
   Widget votoCard(String titolo, int val, Function(int) onSet) {
     final scala = List.generate(5, (i) => i + 1);

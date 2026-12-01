@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'main.dart';
 import 'mobile/modulo_esercente_page.dart';
 import 'mobile/modulo_awp_page.dart';
@@ -15,23 +16,31 @@ class DashboardControllerPage extends StatefulWidget {
 
 class DashboardControllerPageState extends State<DashboardControllerPage> {
   final ricercaCtrl = TextEditingController();
-  Map<String, String>? clienteSelezionato;
+  Map<String, dynamic>? clienteSelezionato;
+  List<Map<String, dynamic>> risultatiRicerca = List.empty();
+  bool cercando = false;
 
-  final List<Map<String, String>> clientiDb = List.of({
-    {'codice': 'CLI-101', 'nome': 'Bar Centrale', 'filiale': 'Palermo', 'esattore': 'Marco'},
-    {'codice': 'CLI-102', 'nome': 'Ristorante Il Porto', 'filiale': 'Palermo', 'esattore': 'Marco'},
-    {'codice': 'CLI-205', 'nome': 'Sala Slot Vittoria', 'filiale': 'Catania', 'esattore': 'Luca'},
-  });
+  Future<void> cercaLocale(String testo) async {
+    final q = testo.trim();
+    if (q.length < 2) {
+      setState(() => risultatiRicerca = List.empty());
+      return;
+    }
+    setState(() => cercando = true);
+    final res = await Supabase.instance.client
+        .from('anagrafica_locali')
+        .select()
+        .or('nome.ilike.%$q%,id_locale.ilike.%$q%,barcode.ilike.%$q%,localita.ilike.%$q%')
+        .limit(15);
+    if (!mounted) return;
+    setState(() {
+      risultatiRicerca = List<Map<String, dynamic>>.from(res);
+      cercando = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final query = ricercaCtrl.text.toLowerCase();
-    final filtrati = clientiDb
-        .where((c) =>
-            (c['codice'] ?? '').toLowerCase().contains(query) ||
-            (c['nome'] ?? '').toLowerCase().contains(query))
-        .toList();
-
     return Scaffold(
       appBar: AppBar(
         title: Text('Controller: ${widget.nomeController}'),
@@ -44,30 +53,38 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
         }),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
         children: List.of({
-          const Text('1. SELEZIONA CLIENTE / LOCALE',
+          const Text('1. SELEZIONA CLIENTE / LOCALE (DB REALE)',
               style: TextStyle(fontWeight: FontWeight.bold, color: Colors.indigo)),
           const SizedBox(height: 8),
           TextField(
             controller: ricercaCtrl,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Cerca per Codice o Nome Locale...',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
+            onChanged: cercaLocale,
+            decoration: InputDecoration(
+              labelText: 'Cerca per Nome Bar, Codice Locale, BarCode o Città...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: cercando
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                  : null,
+              border: const OutlineInputBorder(),
             ),
           ),
-          if (ricercaCtrl.text.isNotEmpty && clienteSelezionato == null)
+          if (risultatiRicerca.isNotEmpty && clienteSelezionato == null)
             Card(
               child: Column(
-                children: filtrati
+                children: risultatiRicerca
                     .map((c) => ListTile(
-                          title: Text('${c['codice']} - ${c['nome']}'),
-                          subtitle: Text('Filiale: ${c['filiale']} | Esattore: ${c['esattore']}'),
+                          title: Text('${c['id_locale']} - ${c['nome']}',
+                              style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text(
+                              '${c['localita']} (${c['provincia']}) | Zona: ${c['zona_nome']} | Esattore: ${c['esattore_nome']}'),
                           onTap: () => setState(() {
                             clienteSelezionato = c;
                             ricercaCtrl.clear();
+                            risultatiRicerca = List.empty();
                           }),
                         ))
                     .toList(),
@@ -77,11 +94,12 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
             Card(
               color: Colors.indigo.shade50,
               child: ListTile(
-                leading: const Icon(Icons.store, color: Colors.indigo),
-                title: Text('${clienteSelezionato!['codice']} - ${clienteSelezionato!['nome']}',
+                leading: const Icon(Icons.store, color: Colors.indigo, size: 30),
+                title: Text('${clienteSelezionato!['id_locale']} - ${clienteSelezionato!['nome']}',
                     style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text(
-                    'Filiale: ${clienteSelezionato!['filiale']} • Esattore: ${clienteSelezionato!['esattore']}'),
+                    '${clienteSelezionato!['indirizzo']} - ${clienteSelezionato!['localita']}\nZona: ${clienteSelezionato!['zona_nome']} • Esattore: ${clienteSelezionato!['esattore_nome']}\nAWP (C6): ${clienteSelezionato!['num_c6']} | VLT: ${clienteSelezionato!['num_vlt']} | Cambiamonete: ${clienteSelezionato!['num_cha']}'),
+                isThreeLine: true,
                 trailing: IconButton(
                     icon: const Icon(Icons.close),
                     onPressed: () => setState(() => clienteSelezionato = null)),
@@ -100,13 +118,22 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
             childAspectRatio: 1.3,
             children: List.of({
               moduloCard('Controllo Esercente', Icons.storefront, Colors.blue, () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const ModuloEsercentePage()));
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => ModuloEsercentePage(locale: clienteSelezionato)));
               }),
               moduloCard('Controllo AWP', Icons.casino, Colors.purple, () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const ModuloAwpPage()));
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => ModuloAwpPage(locale: clienteSelezionato)));
               }),
               moduloCard('Intervista DR 15', Icons.star_rate, Colors.orange, () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const ModuloDr15Page()));
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => ModuloDr15Page(locale: clienteSelezionato)));
               }),
               moduloCard('Controllo Automezzo', Icons.directions_car, Colors.teal, () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const ModuloAutomezzoPage()));
