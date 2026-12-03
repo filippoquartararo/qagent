@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ModuloAwpPage extends StatefulWidget {
-  final Map<String, dynamic>? locale;
-  const ModuloAwpPage({super.key, this.locale});
+  final String operatore;
+  const ModuloAwpPage({super.key, this.operatore = ''});
 
   @override
   State<ModuloAwpPage> createState() => ModuloAwpPageState();
@@ -12,35 +12,47 @@ class ModuloAwpPage extends StatefulWidget {
 class ModuloAwpPageState extends State<ModuloAwpPage> {
   final cercaLocaleCtrl = TextEditingController();
   final codCtrl = TextEditingController();
+  final nomeLocaleCtrl = TextEditingController();
+  final filialeCtrl = TextEditingController();
+  final esattoreCtrl = TextEditingController();
   final matCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
-  String nullaOsta = 'SI', sigilli = 'SI', rete = 'SI', etichetta = 'SI', funz = 'SI';
+
+  String caricaCash = 'NON VERIFICATO';
+  String schedaAncorata = 'SI';
+  String ludopatiaAwp = 'SI';
+  String pulsantiIntegri = 'SI';
+  String nullaOsta = 'SI';
+  String etichettaEsterna = 'SI';
+  String sigilliIntegri = 'SI';
+  String schedaEsplicativa = 'SI';
+  String luciTestatina = 'SI';
+  String luciPlancia = 'SI';
+  String pulitoEsterno = 'SI';
+  String pulitoInterno = 'SI';
+  String cambiamoneteAncorato = 'N/A';
+  String batteriaContinuita = 'N/A';
+
   bool salvataggio = false;
   bool caricamentoApp = false;
-  String? pklAttivo;
   List<Map<String, dynamic>> localiTrovati = List.empty();
   List<Map<String, dynamic>> apparecchiLocale = List.empty();
   String? pkaSelezionato;
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.locale != null) {
-      impostaLocale(widget.locale!);
-    }
-  }
-
   void impostaLocale(Map<String, dynamic> loc) {
-   final pklPulito = '${loc['id_locale'] ?? ''}'.trim();
-    codCtrl.text = '${loc['id_locale'] ?? ''}';
-    cercaLocaleCtrl.text = '${loc['id_locale']} - ${loc['nome']}';
+    final idLoc = '${loc['IdLocale'] ?? ''}'.trim();
+    final nomeLoc = '${loc['locale'] ?? ''}'.trim();
+    codCtrl.text = idLoc;
+    nomeLocaleCtrl.text = nomeLoc;
+    filialeCtrl.text = '${loc['Filiale'] ?? ''}'.trim();
+    esattoreCtrl.text = '${loc['EsattoreNome'] ?? ''}'.trim();
+    cercaLocaleCtrl.text = '$idLoc - $nomeLoc';
     setState(() {
-      pklAttivo = pklPulito;
       localiTrovati = List.empty();
       pkaSelezionato = null;
       matCtrl.clear();
     });
-    caricaApparecchiDelLocale(pklPulito);
+    caricaApparecchiDelLocale(idLoc);
   }
 
   Future<void> cercaLocale(String testo) async {
@@ -50,22 +62,27 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
       return;
     }
     final res = await Supabase.instance.client
-        .from('anagrafica_locali')
+        .from('vista_locali_apparecchi')
         .select()
-        .or('nome.ilike.%$q%,id_locale.ilike.%$q%,localita.ilike.%$q%')
-        .limit(10);
+        .or('locale.ilike.%$q%,"IdLocale".ilike.%$q%,"Localita".ilike.%$q%')
+        .limit(50);
+
+    final mappaUnici = <String, Map<String, dynamic>>{};
+    for (final r in List<Map<String, dynamic>>.from(res)) {
+      final key = '${r['IdLocale']}_${r['Filiale']}';
+      if (!mappaUnici.containsKey(key)) mappaUnici[key] = r;
+    }
     if (!mounted) return;
-    setState(() => localiTrovati = List<Map<String, dynamic>>.from(res));
+    setState(() => localiTrovati = mappaUnici.values.take(10).toList());
   }
 
-    Future<void> caricaApparecchiDelLocale(String pkl) async {
-    final pklCifre = pkl.replaceAll(RegExp(r'[^0-9]'), '');
-    if (pklCifre.isEmpty) return;
+  Future<void> caricaApparecchiDelLocale(String idLoc) async {
+    if (idLoc.isEmpty) return;
     setState(() => caricamentoApp = true);
     final res = await Supabase.instance.client
-        .from('anagrafica_apparecchi')
+        .from('vista_locali_apparecchi')
         .select()
-        .eq('fk_locale', pklCifre);
+        .eq('IdLocale', idLoc);
     if (!mounted) return;
     setState(() {
       apparecchiLocale = List<Map<String, dynamic>>.from(res);
@@ -73,25 +90,21 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
     });
   }
 
-
-  Widget chipSiNo(String titolo, String val, Function(String) onSet) {
-    final opzioni = List.of({'SI', 'NO', 'N/A'});
+  Widget chipDomanda(String titolo, String val, List<String> opzioni, Function(String) onSet) {
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
+      margin: const EdgeInsets.symmetric(vertical: 5),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: List.of({
-            Text(
-              titolo,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-            ),
+            Text(titolo,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Wrap(
               alignment: WrapAlignment.center,
-              spacing: 10,
+              spacing: 8,
               children: opzioni
                   .map((o) => ChoiceChip(
                       label: Text(o), selected: val == o, onSelected: (_) => onSet(o)))
@@ -102,18 +115,35 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
       ),
     );
   }
-
   Future<void> salva() async {
     setState(() => salvataggio = true);
+    final now = DateTime.now();
+    final dataStr =
+        '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
     try {
       await Supabase.instance.client.from('controllo_awp').insert({
-        'codice_cliente': codCtrl.text.trim().toUpperCase(),
+        'informazioni_cronologiche': now.toIso8601String(),
+        'operatore': widget.operatore,
+        'data_controllo': dataStr,
         'matricola_awp': matCtrl.text.trim().toUpperCase(),
+        'codice_cliente': codCtrl.text.trim().toUpperCase(),
+        'nome_locale': nomeLocaleCtrl.text.trim(),
+        'filiale': filialeCtrl.text.trim(),
+        'esattore': esattoreCtrl.text.trim(),
+        'carica_fisica_cash': caricaCash,
+        'scheda_ancorata_mobile': schedaAncorata,
+        'ludopatia_presente_awp': ludopatiaAwp,
+        'pulsanti_esternamente_integri': pulsantiIntegri,
         'nulla_osta_esposto': nullaOsta,
-        'sigilli_integri': sigilli,
-        'collegamento_rete': rete,
-        'etichetta_vincita': etichetta,
-        'funzionamento_ok': funz,
+        'etichetta_esterna_presente': etichettaEsterna,
+        'sigilli_integri': sigilliIntegri,
+        'scheda_esplicativa_presente': schedaEsplicativa,
+        'luci_testatina_funzionanti': luciTestatina,
+        'luci_plancia_funzionanti': luciPlancia,
+        'apparecchio_esternamente_pulito': pulitoEsterno,
+        'apparecchio_internamente_pulito': pulitoInterno,
+        'cambiamonete_ancorato': cambiamoneteAncorato,
+        'batteria_gruppo_continuita': batteriaContinuita,
         'note': noteCtrl.text.trim(),
       });
       if (!mounted) return;
@@ -134,8 +164,10 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
 
   @override
   Widget build(BuildContext context) {
+    final siNoNa = List.of({'SI', 'NO', 'N/A'});
+    final cashOpt = List.of({'SI', 'NO', 'NON VERIFICATO'});
     return Scaffold(
-      appBar: AppBar(title: const Text('Controllo Apparecchio AWP')),
+      appBar: AppBar(title: const Text('Controllo AWP')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
@@ -154,35 +186,18 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
                 child: Column(
                   children: localiTrovati
                       .map((c) => ListTile(
-                            title: Text('${c['id_locale']} - ${c['nome']}',
+                            title: Text('${c['IdLocale']} - ${c['locale']}',
                                 style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text('${c['localita']} (${c['provincia']})'),
+                            subtitle: Text('${c['Localita']} (${c['Filiale']})'),
                             onTap: () => impostaLocale(c),
                           ))
                       .toList(),
                 ),
               ),
             const SizedBox(height: 10),
-            TextField(
-                controller: codCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Codice Cliente', border: OutlineInputBorder())),
-            const SizedBox(height: 10),
             if (caricamentoApp)
               const Padding(
                   padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator())),
-            if (pklAttivo != null && !caricamentoApp && apparecchiLocale.isEmpty)
-              Card(
-                color: Colors.amber.shade50,
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Text(
-                    'Nessun apparecchio trovato per questo locale (PKL: $pklAttivo). Inserisci la matricola manualmente sotto.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ),
             if (apparecchiLocale.isNotEmpty) ...List.of({
               DropdownButtonFormField<String>(
                 value: pkaSelezionato,
@@ -192,20 +207,25 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
                   border: const OutlineInputBorder(),
                 ),
                 items: apparecchiLocale.map((a) {
-                  final idApp = '${a['identificativo'] ?? ''}'.trim().isNotEmpty
-                      ? a['identificativo']
-                      : a['codice'];
+                  final idApp = ('${a['Identificativo'] ?? ''}'.trim().isNotEmpty &&
+                          '${a['Identificativo']}' != 'NULL')
+                      ? '${a['Identificativo']}'
+                      : '${a['Codice'] ?? ''}';
                   return DropdownMenuItem<String>(
-                    value: '${a['pka']}',
-                    child: Text('${a['categoria']} • $idApp - ${a['nome']}',
+                    value: '${a['PKA']}',
+                    child: Text('${a['Categoria']} • $idApp - ${a['Nome']}',
                         overflow: TextOverflow.ellipsis),
                   );
                 }).toList(),
                 onChanged: (v) {
-                  final sc = apparecchiLocale.firstWhere((e) => '${e['pka']}' == v);
+                  final sc = apparecchiLocale.firstWhere((e) => '${e['PKA']}' == v);
+                  final idScelto = ('${sc['Identificativo'] ?? ''}'.trim().isNotEmpty &&
+                          '${sc['Identificativo']}' != 'NULL')
+                      ? '${sc['Identificativo']}'
+                      : '${sc['Codice'] ?? ''}';
                   setState(() {
                     pkaSelezionato = v;
-                    matCtrl.text = '${sc['identificativo'] ?? sc['codice'] ?? ''}';
+                    matCtrl.text = idScelto;
                   });
                 },
               ),
@@ -214,19 +234,42 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
             TextField(
                 controller: matCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Matricola / Identificativo AWP', border: OutlineInputBorder())),
-            const SizedBox(height: 12),
-            chipSiNo('Nulla Osta Esercizio Esposto', nullaOsta, (v) => setState(() => nullaOsta = v)),
-            chipSiNo('Sigilli Integri / Non Manomessi', sigilli, (v) => setState(() => sigilli = v)),
-            chipSiNo('Collegamento Rete Telematica OK', rete, (v) => setState(() => rete = v)),
-            chipSiNo('Etichetta Probabilità Vincita', etichetta, (v) => setState(() => etichetta = v)),
-            chipSiNo('Funzionamento Hardware / Monitor', funz, (v) => setState(() => funz = v)),
+                    labelText: 'Identificativo o Matricola AWP', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            chipDomanda('Carica Fisica Cash corrispondente al Q.odi', caricaCash, cashOpt,
+                (v) => setState(() => caricaCash = v)),
+            chipDomanda('Scheda Ancorata su Mobile', schedaAncorata, siNoNa,
+                (v) => setState(() => schedaAncorata = v)),
+            chipDomanda('Ludopatia Presente su AWP', ludopatiaAwp, siNoNa,
+                (v) => setState(() => ludopatiaAwp = v)),
+            chipDomanda('Pulsanti Esternamente Integri', pulsantiIntegri, siNoNa,
+                (v) => setState(() => pulsantiIntegri = v)),
+            chipDomanda('Nulla Osta Esposti', nullaOsta, siNoNa,
+                (v) => setState(() => nullaOsta = v)),
+            chipDomanda('Etichetta Esterna Presente', etichettaEsterna, siNoNa,
+                (v) => setState(() => etichettaEsterna = v)),
+            chipDomanda('Sigillo Scheda Presente / Integro', sigilliIntegri, siNoNa,
+                (v) => setState(() => sigilliIntegri = v)),
+            chipDomanda('Scheda Esplicativa Presente', schedaEsplicativa, siNoNa,
+                (v) => setState(() => schedaEsplicativa = v)),
+            chipDomanda('Luci Testatina Funzionanti', luciTestatina, siNoNa,
+                (v) => setState(() => luciTestatina = v)),
+            chipDomanda('Luci Plancia Funzionanti', luciPlancia, siNoNa,
+                (v) => setState(() => luciPlancia = v)),
+            chipDomanda('Apparecchio Esternamente Pulito', pulitoEsterno, siNoNa,
+                (v) => setState(() => pulitoEsterno = v)),
+            chipDomanda('Apparecchio Internamente Pulito', pulitoInterno, siNoNa,
+                (v) => setState(() => pulitoInterno = v)),
+            chipDomanda('Cambiamonete Ancorato', cambiamoneteAncorato, siNoNa,
+                (v) => setState(() => cambiamoneteAncorato = v)),
+            chipDomanda('Batteria Gruppo Continuità OK', batteriaContinuita, siNoNa,
+                (v) => setState(() => batteriaContinuita = v)),
             const SizedBox(height: 10),
             TextField(
                 controller: noteCtrl,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                    labelText: 'Anomalie / Note Tecniche AWP', border: OutlineInputBorder())),
+                decoration:
+                    const InputDecoration(labelText: 'Note / Anomalie AWP', border: OutlineInputBorder())),
             const SizedBox(height: 16),
             salvataggio
                 ? const Center(child: CircularProgressIndicator())

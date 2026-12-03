@@ -1,34 +1,32 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'controller_page.dart';
 import 'mobile/aree_esterne_page.dart';
-import 'web/web_login_page.dart';
 
-const String supabaseUrl = 'https://xuykbpjsvlcidqfoymuy.supabase.co';
-const String supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh1eWticGpzdmxjaWRxZm95bXV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5OTQyNzEsImV4cCI6MjExMDU3MDI3MX0.t45JijRs_1QCF5qkDSaAJSdW3t8RyqyGM32KTimkeYE';
 
-void main() async {
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (supabaseUrl.startsWith('http')) {
-    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
-  }
-  runApp(const QagentApp());
+  await Supabase.initialize(
+    url: 'https://xuykbpjsvlcidqfoymuy.supabase.co/rest/v1/',
+    anonKey: 'sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD',
+  );
+  runApp(const QAgentApp());
 }
 
-class QagentApp extends StatelessWidget {
-  const QagentApp({super.key});
+class QAgentApp extends StatelessWidget {
+  const QAgentApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'QAgent',
+      title: 'QAgent Operativo',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: kIsWeb ? const WebLoginPage() : const LoginUnicoPage(),
+      home: const LoginUnicoPage(),
     );
   }
 }
@@ -37,79 +35,130 @@ class LoginUnicoPage extends StatefulWidget {
   const LoginUnicoPage({super.key});
 
   @override
-  State<LoginUnicoPage> createState() => _LoginUnicoPageState();
+  State<LoginUnicoPage> createState() => LoginUnicoPageState();
 }
 
-class _LoginUnicoPageState extends State<LoginUnicoPage> {
-  final _userCtrl = TextEditingController(text: 'controller1');
-  final _passCtrl = TextEditingController(text: '1234');
-  String _ruoloTest = 'Controller';
+class LoginUnicoPageState extends State<LoginUnicoPage> {
+  final userCtrl = TextEditingController();
+  final passCtrl = TextEditingController();
+  bool accessoInCorso = false;
 
-  void _accedi() {
-    Widget destinazione;
-    if (_ruoloTest == 'Controller') {
-      destinazione = DashboardControllerPage(nomeController: _userCtrl.text);
-    } else if (_ruoloTest == 'Esattore') {
-      destinazione = AreaEsattorePage(nomeEsattore: _userCtrl.text);
-    } else {
-      destinazione = const AreaClientePage(codiceCliente: 'CLI-101', nomeLocale: 'Bar Centrale');
+  Future<void> accedi() async {
+    final u = userCtrl.text.trim().toLowerCase();
+    final p = passCtrl.text.trim();
+    if (u.isEmpty || p.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Inserisci Cognome (User) e Password'),
+            backgroundColor: Colors.orange),
+      );
+      return;
     }
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => destinazione));
-  }
 
+    setState(() => accessoInCorso = true);
+    try {
+      final res = await Supabase.instance.client
+          .from('utenti_autorizzazioni')
+          .select()
+          .ilike('username', u)
+          .eq('password', p)
+          .eq('attivo', true)
+          .maybeSingle();
+
+      if (!mounted) return;
+      if (res == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Credenziali non valide o utente disabilitato'),
+              backgroundColor: Colors.red),
+        );
+        return;
+      }
+
+      final ruolo = '${res['ruolo_app'] ?? 'nessuno'}'.trim().toLowerCase();
+      final nomeOperatore = '${res['nome_completo'] ?? u}'.trim();
+
+      if (ruolo == 'controller') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+              builder: (_) => DashboardControllerPage(nomeController: nomeOperatore)),
+        );
+            } else if (ruolo == 'cliente') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+             builder: (_) => AreaClientePage(codiceCliente: u, nomeLocale: nomeOperatore)),
+        );
+      } else {
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Ruolo non abilitato per l\'App Mobile'),
+              backgroundColor: Colors.orange),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Errore di accesso: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => accessoInCorso = false);
+    }
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: List.of({
-              Center(
-                child: Container(
-                  width: 90,
-                  height: 90,
-                  decoration: const BoxDecoration(color: Colors.indigo, shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: const Text('Q',
-                      style: TextStyle(fontSize: 54, fontWeight: FontWeight.w900, color: Colors.white, height: 1.0)),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.of({
+                const Icon(Icons.verified_user, size: 64, color: Colors.indigo),
+                const SizedBox(height: 12),
+                const Text('QAgent Operativo',
+                    style: TextStyle(
+                        fontSize: 26, fontWeight: FontWeight.bold, color: Colors.indigo)),
+                const Text('Accesso Personale Autorizzato',
+                    style: TextStyle(color: Colors.grey, fontSize: 14)),
+                const SizedBox(height: 28),
+                TextField(
+                  controller: userCtrl,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Cognome (Username)',
+                    prefixIcon: Icon(Icons.person),
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              const Text('Agent',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 3.0, color: Colors.indigo)),
-              const SizedBox(height: 28),
-              TextField(
-                controller: _userCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'Codice Utente / Email', border: OutlineInputBorder(), prefixIcon: Icon(Icons.person)),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _passCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                    labelText: 'Password', border: OutlineInputBorder(), prefixIcon: Icon(Icons.lock)),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                value: _ruoloTest,
-                decoration: const InputDecoration(
-                    labelText: 'Area Operativa', border: OutlineInputBorder(), prefixIcon: Icon(Icons.badge)),
-                items: List.of({'Controller', 'Esattore', 'Cliente'})
-                    .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                    .toList(),
-                onChanged: (v) => setState(() => _ruoloTest = v!),
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _accedi,
-                style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
-                child: const Text('ACCEDI', style: TextStyle(fontSize: 16)),
-              ),
-            }),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: passCtrl,
+                  obscureText: true,
+                  onSubmitted: (_) => accedi(),
+                  decoration: const InputDecoration(
+                    labelText: 'Password',
+                    prefixIcon: Icon(Icons.lock),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  child: accessoInCorso
+                      ? const Center(child: CircularProgressIndicator())
+                      : FilledButton.icon(
+                          onPressed: accedi,
+                          style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
+                          icon: const Icon(Icons.login),
+                          label: const Text('ACCEDI A QAGENT', style: TextStyle(fontSize: 16)),
+                        ),
+                ),
+              }),
+            ),
           ),
         ),
       ),
