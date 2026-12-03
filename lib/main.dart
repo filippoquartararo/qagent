@@ -8,7 +8,7 @@ import 'mobile/aree_esterne_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
-    url: 'https://xuykbpjsvlcidqfoymuy.supabase.co/rest/v1/',
+    url: 'https://xuykbpjsvlcidqfoymuy.supabase.co',
     anonKey: 'sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD',
   );
   runApp(const QAgentApp());

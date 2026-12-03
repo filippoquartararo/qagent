@@ -5,7 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ModuloEsercentePage extends StatefulWidget {
   final String operatore;
-  const ModuloEsercentePage({super.key, this.operatore = ''});
+  final Map<String, dynamic>? recordIniziale;
+  const ModuloEsercentePage({super.key, this.operatore = '', this.recordIniziale});
 
   @override
   State<ModuloEsercentePage> createState() => ModuloEsercentePageState();
@@ -16,6 +17,7 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
   final codCtrl = TextEditingController();
   final nomeCtrl = TextEditingController();
   final filialeCtrl = TextEditingController();
+  final ragSocCtrl = TextEditingController();
   final nomeAltroGestCtrl = TextEditingController();
   final numAltroGestCtrl = TextEditingController();
   final concAltroGestCtrl = TextEditingController();
@@ -32,8 +34,54 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
   String posizPdaCavi = 'SI';
 
   List<XFile> foto = List.empty();
+  List<String> fotoEsistentiUrls = List.empty();
   List<Map<String, dynamic>> localiTrovati = List.empty();
   bool salvataggio = false;
+  dynamic idRecordInModifica;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.recordIniziale != null) {
+      final r = widget.recordIniziale!;
+      idRecordInModifica = r['id'];
+      codCtrl.text = '${r['codice_cliente'] ?? ''}';
+      nomeCtrl.text = '${r['ragione_sociale'] ?? ''}';
+      filialeCtrl.text = '${r['filiale'] ?? ''}';
+      cercaLocaleCtrl.text = '${codCtrl.text} - ${nomeCtrl.text}';
+      ludopatiaEsposta = '${r['ludopatia_esposta'] ?? 'SI'}';
+      divietoMinori = '${r['divieto_minori'] ?? 'SI'}';
+      tabProibiti = '${r['tabella_giochi_proibiti'] ?? 'SI'}';
+      licenza = '${r['licenza_tulps'] ?? 'SI'}';
+      areaDedicata = '${r['area_gioco_dedicata'] ?? 'SI'}';
+      pcScommesse = '${r['pc_raccolta_scommesse'] ?? 'NO'}';
+      corrispCashAwp = '${r['corrispondenza_cash_awp'] ?? 'SI'}';
+      altroGestore = '${r['altro_gestore_presente'] ?? 'NO'}';
+      nomeAltroGestCtrl.text = '${r['nome_altro_gestore'] ?? ''}';
+      numAltroGestCtrl.text = '${r['num_awp_altro_gestore'] ?? ''}';
+      concAltroGestCtrl.text = '${r['concessionario_altro_gestore'] ?? ''}';
+      posizPdaCavi = '${r['posizionamento_pda_cavi'] ?? 'SI'}';
+      noteCtrl.text = '${r['note'] ?? ''}';
+      final rawUrls = '${r['foto_urls'] ?? ''}'.trim();
+      if (rawUrls.isNotEmpty) {
+        fotoEsistentiUrls = rawUrls.split('\n').where((u) => u.trim().isNotEmpty).toList();
+      }
+      caricaRagioneSociale(codCtrl.text);
+    }
+  }
+  Future<void> caricaRagioneSociale(String idLoc) async {
+    if (idLoc.isEmpty) return;
+    final res = await Supabase.instance.client
+        .from('vista_locali_apparecchi')
+        .select('RagioneSociale')
+        .eq('IdLocale', idLoc)
+        .limit(1)
+        .maybeSingle();
+    if (!mounted || res == null) return;
+    setState(() {
+      ragSocCtrl.text = '${res['RagioneSociale'] ?? ''}'.trim();
+    });
+  }
 
   void impostaLocale(Map<String, dynamic> loc) {
     final idLoc = '${loc['IdLocale'] ?? ''}'.trim();
@@ -41,6 +89,7 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
     codCtrl.text = idLoc;
     nomeCtrl.text = nomeLoc;
     filialeCtrl.text = '${loc['Filiale'] ?? ''}'.trim();
+    ragSocCtrl.text = '${loc['RagioneSociale'] ?? ''}'.trim();
     cercaLocaleCtrl.text = '$idLoc - $nomeLoc';
     setState(() => localiTrovati = List.empty());
   }
@@ -71,12 +120,17 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
     if (img != null) setState(() => foto = List.of({...foto, img}));
   }
 
+  Future<void> scegliDaGalleria() async {
+    final imgs = await ImagePicker().pickMultiImage(imageQuality: 70);
+    if (imgs.isNotEmpty) setState(() => foto = List.of({...foto, ...imgs}));
+  }
+
   Widget chipSiNo(String titolo, String val, Function(String) onSet) {
-    final opzioni = List.of({'SI', 'NO', 'N/A'});
+    final opzioni = List.of({'SI', 'NO', 'NON VERIFICATO'});
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 5),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: List.of({
@@ -86,10 +140,12 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
             const SizedBox(height: 8),
             Wrap(
               alignment: WrapAlignment.center,
-              spacing: 10,
+              spacing: 6,
               children: opzioni
                   .map((o) => ChoiceChip(
-                      label: Text(o), selected: val == o, onSelected: (_) => onSet(o)))
+                      label: Text(o, style: const TextStyle(fontSize: 12)),
+                      selected: val == o,
+                      onSelected: (_) => onSet(o)))
                   .toList(),
             ),
           }),
@@ -106,7 +162,7 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
       final storage = Supabase.instance.client.storage.from('allegati');
       final cod = codCtrl.text.trim().isEmpty ? 'NO_COD' : codCtrl.text.trim().toUpperCase();
       final ts = now.millisecondsSinceEpoch;
-      final urls = List<String>.empty(growable: true);
+      final urls = List<String>.from(fotoEsistentiUrls);
 
       for (int i = 0; i < foto.length; i++) {
         final bytes = await File(foto[i].path).readAsBytes();
@@ -115,7 +171,7 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
         urls.add(storage.getPublicUrl(path));
       }
 
-      await Supabase.instance.client.from('controllo_esercente').insert({
+      final payload = {
         'informazioni_cronologiche': now.toIso8601String(),
         'operatore': widget.operatore,
         'data_controllo': dataStr,
@@ -136,14 +192,23 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
         'posizionamento_pda_cavi': posizPdaCavi,
         'note': noteCtrl.text.trim(),
         'foto_urls': urls.join('\n'),
-      });
+        'stato_invio': 'bozza',
+      };
+
+      if (idRecordInModifica != null) {
+        await Supabase.instance.client
+            .from('controllo_esercente')
+            .update(payload)
+            .eq('id', idRecordInModifica);
+      } else {
+        await Supabase.instance.client.from('controllo_esercente').insert(payload);
+      }
 
       if (!mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Controllo Esercente salvato su Supabase!'),
-            backgroundColor: Colors.green),
+            content: Text('Controllo Esercente salvato in bozza!'), backgroundColor: Colors.green),
       );
     } catch (e) {
       if (!mounted) return;
@@ -187,14 +252,9 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
               ),
             const SizedBox(height: 10),
             TextField(
-                controller: codCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Codice Cliente', border: OutlineInputBorder())),
-            const SizedBox(height: 10),
-            TextField(
-                controller: nomeCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Nome Locale', border: OutlineInputBorder())),
+                controller: ragSocCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Ragione Sociale', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             chipSiNo('Materiale Ludopatia Esposto', ludopatiaEsposta,
                 (v) => setState(() => ludopatiaEsposta = v)),
@@ -239,10 +299,52 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
                 decoration:
                     const InputDecoration(labelText: 'Note / Rilievi', border: OutlineInputBorder())),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-                onPressed: scattaFoto,
-                icon: const Icon(Icons.camera_alt),
-                label: Text('Allega Foto Locale (${foto.length})')),
+            Row(
+              children: List.of({
+                Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: scattaFoto,
+                      icon: const Icon(Icons.camera_alt),
+                      label: const Text('Scatta Foto')),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: scegliDaGalleria,
+                      icon: const Icon(Icons.photo_library),
+                      label: const Text('Galleria')),
+                ),
+              }),
+            ),
+            if (foto.isNotEmpty || fotoEsistentiUrls.isNotEmpty) ...List.of({
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: List.of({
+                  ...foto.asMap().entries.map((e) => Stack(
+                        children: List.of({
+                          Image.file(File(e.value.path), width: 70, height: 70, fit: BoxFit.cover),
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            child: InkWell(
+                              onTap: () => setState(() {
+                                final copia = List<XFile>.from(foto);
+                                copia.removeAt(e.key);
+                                foto = copia;
+                              }),
+                              child: const CircleAvatar(
+                                  radius: 10,
+                                  backgroundColor: Colors.red,
+                                  child: Icon(Icons.close, size: 12, color: Colors.white)),
+                            ),
+                          ),
+                        }),
+                      )),
+                }),
+              ),
+            }),
             const SizedBox(height: 16),
             salvataggio
                 ? const Center(child: CircularProgressIndicator())
@@ -250,7 +352,9 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
                     onPressed: salva,
                     style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
                     icon: const Icon(Icons.save),
-                    label: const Text('SALVA CONTROLLO ESERCENTE'),
+                    label: Text(idRecordInModifica != null
+                        ? 'AGGIORNA CONTROLLO ESERCENTE'
+                        : 'SALVA CONTROLLO ESERCENTE'),
                   ),
           }),
         ),

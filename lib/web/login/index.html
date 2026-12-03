@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Qagent - Accedi</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  /* PARTE SINISTRA - LOGO ANIMATO */
+  .left {
+    width: 55%;
+    background: #0A0F1E;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+  canvas { position: absolute; top: 0; left: 0; }
+  .logo-box { position: relative; z-index: 2; text-align: center; }
+  .q-circle {
+    width: 130px; height: 130px; border-radius: 50%;
+    margin: 0 auto;
+    background: conic-gradient(from 0deg, #2563EB, #00C6FF, #2563EB);
+    animation: rotateGlow 4s linear infinite;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 40px rgba(37, 99, 235, 0.6);
+    position: relative;
+  }
+  .q-circle::before {
+    content: ''; position: absolute; inset: 8px;
+    background: #0A0F1E; border-radius: 50%;
+  }
+  .q-inner { position: relative; z-index: 2; color: white; font-size: 70px; font-weight: 800; }
+  .person-dot {
+    position: absolute; bottom: 26px; right: 26px;
+    width: 15px; height: 15px; background: #00C6FF; border-radius: 50%;
+    animation: pulseDot 1.8s ease-in-out infinite; z-index: 3;
+  }
+  @keyframes rotateGlow { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  @keyframes pulseDot {
+    0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0,198,255,0.7); }
+    50% { transform: scale(1.4); box-shadow: 0 0 0 12px rgba(0,198,255,0); }
+  }
+  .brand { color: white; font-size: 44px; font-weight: 700; margin-top: 18px; }
+  .brand span { color: #00C6FF; }
+  .subtitle { color: #8B9BB4; font-size: 13px; margin-top: 8px; letter-spacing: 2px; text-transform: uppercase; }
+
+  /* PARTE DESTRA - FORM LOGIN */
+  .right {
+    width: 45%; background: white;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 50px;
+  }
+  .right h2 { font-size: 28px; color: #0A0F1E; margin-bottom: 8px; }
+  .right p { color: #64748B; font-size: 14px; margin-bottom: 30px; }
+  label { font-size: 13px; font-weight: 600; color: #334155; display: block; margin-bottom: 6px; }
+  input {
+    width: 100%; padding: 13px; border: 1px solid #E2E8F0; border-radius: 10px;
+    margin-bottom: 18px; font-size: 15px; outline: none;
+  }
+  input:focus { border-color: #2563EB; }
+  button {
+    width: 100%; padding: 14px; background: #2563EB; color: white;
+    border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  button:hover { background: #1D4ED8; }
+  .link { text-align: center; margin-top: 16px; font-size: 13px; color: #64748B; }
+  .link a { color: #2563EB; text-decoration: none; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="left">
+  <canvas id="network"></canvas>
+  <div class="logo-box">
+    <div class="q-circle">
+      <div class="q-inner">Q</div>
+      <div class="person-dot"></div>
+    </div>
+    <div class="brand"><span>Q</span>agent</div>
+    <div class="subtitle">Gestisci Clienti • Coordina il Team</div>
+  </div>
+</div>
+
+<div class="right">
+  <h2>Bentornato 👋</h2>
+  <p>Accedi per gestire clienti e colleghi</p>
+
+  <label>Email aziendale</label>
+  <input type="email" placeholder="nome@azienda.it">
+
+  <label>Password</label>
+  <input type="password" placeholder="••••••••">
+
+  <button>Accedi a Qagent</button>
+  <div class="link">Hai dimenticato la password? <a href="#">Recuperala</a></div>
+</div>
+
+<script>
+  const canvas = document.getElementById('network');
+  const ctx = canvas.getContext('2d');
+  let w, h, points = [];
+  function resize(){ w = canvas.width = canvas.parentElement.offsetWidth; h = canvas.height = canvas.parentElement.offsetHeight; }
+  resize(); addEventListener('resize', resize);
+  for(let i=0;i<45;i++){
+    points.push({ x: Math.random()*1000, y: Math.random()*800, vx: (Math.random()-0.5)*0.4, vy: (Math.random()-0.5)*0.4 });
+  }
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    points.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0||p.x>w) p.vx*=-1;
+      if(p.y<0||p.y>h) p.vy*=-1;
+      ctx.beginPath(); ctx.arc(p.x,p.y,2,0,Math.PI*2);
+      ctx.fillStyle='rgba(0,198,255,0.7)'; ctx.fill();
+    });
+    for(let i=0;i<points.length;i++){
+      for(let j=i+1;j<points.length;j++){
+        let dx=points[i].x-points[j].x, dy=points[i].y-points[j].y;
+        let dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<130){
+          ctx.beginPath(); ctx.moveTo(points[i].x,points[i].y); ctx.lineTo(points[j].x,points[j].y);
+          ctx.strokeStyle=`rgba(37,99,235,${1-dist/130})`; ctx.lineWidth=0.6; ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+</script>
+</body>
+</html>

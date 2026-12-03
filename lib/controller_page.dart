@@ -3,6 +3,7 @@ import 'main.dart';
 import 'mobile/modulo_esercente_page.dart';
 import 'mobile/modulo_awp_page.dart';
 import 'mobile/modulo_dr15_page.dart';
+import 'mobile/riepilogo_giornata_page.dart';
 import 'moduli_cassa_mezzi.dart';
 
 class DashboardControllerPage extends StatelessWidget {
@@ -56,11 +57,21 @@ class DashboardControllerPage extends StatelessWidget {
               }),
               moduloCard('Controllo Automezzo', Icons.directions_car, Colors.teal, () {
                 Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => const ModuloAutomezzoPage()));
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => ModuloAutomezzoPage(operatore: nomeController)));
               }),
               moduloCard('Verifica Fondo Cassa', Icons.euro, Colors.green, () {
                 Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => const ModuloFondoCassaPage()));
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => ModuloFondoCassaPage(operatore: nomeController)));
+              }),
+              moduloCard('Riepilogo Giornata', Icons.fact_check, Colors.indigo, () {
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => RiepilogoGiornataPage(operatore: nomeController)));
               }),
             }),
           ),
