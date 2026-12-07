@@ -1,15 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'controller_page.dart';
 import 'mobile/aree_esterne_page.dart';
-
-
+import 'web/web_login_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
     url: 'https://xuykbpjsvlcidqfoymuy.supabase.co',
-    anonKey: 'sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD',
+    anonKey: 'sb_publishable_yqVtx6L8Fdmxc48BeOEdZQ_D3oKVFm0',
   );
   runApp(const QAgentApp());
 }
@@ -26,10 +26,11 @@ class QAgentApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: const LoginUnicoPage(),
+      home: kIsWeb ? const WebLoginPage() : const LoginUnicoPage(),
     );
   }
 }
+
 
 class LoginUnicoPage extends StatefulWidget {
   const LoginUnicoPage({super.key});

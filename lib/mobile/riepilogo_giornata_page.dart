@@ -71,6 +71,39 @@ class RiepilogoGiornataPageState extends State<RiepilogoGiornataPage> {
     });
   }
 
+  Future<void> eliminaBozza(String tabella, dynamic idRecord, String descrizione) async {
+    final conferma = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Elimina Bozza'),
+        content: Text('Vuoi eliminare definitivamente questo report?\n\n$descrizione'),
+        actions: List.of({
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('ELIMINA'),
+          ),
+        }),
+      ),
+    );
+    if (conferma != true) return;
+
+    try {
+      await Supabase.instance.client.from(tabella).delete().eq('id', idRecord);
+      await caricaBozze();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Report eliminato!'), backgroundColor: Colors.orange),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Errore eliminazione: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
   Future<void> sincronizzaTutto() async {
     final conferma = await showDialog<bool>(
       context: context,
@@ -174,7 +207,13 @@ class RiepilogoGiornataPageState extends State<RiepilogoGiornataPage> {
                             title: Text('${e['codice_cliente']} - ${e['ragione_sociale']}',
                                 style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text('Data: ${e['data_controllo']} • Tocca per modificare'),
-                            trailing: const Icon(Icons.edit),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              onPressed: () => eliminaBozza(
+                                  'controllo_esercente',
+                                  e['id'],
+                                  'Controllo Esercente: ${e['codice_cliente']} - ${e['ragione_sociale']}'),
+                            ),
                             onTap: () async {
                               await Navigator.push(
                                   context,
@@ -196,7 +235,13 @@ class RiepilogoGiornataPageState extends State<RiepilogoGiornataPage> {
                             title: Text('${a['matricola_awp']} (${a['nome_locale']})',
                                 style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text('Locale: ${a['codice_cliente']} • Tocca per modificare'),
-                            trailing: const Icon(Icons.edit),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              onPressed: () => eliminaBozza(
+                                  'controllo_awp',
+                                  a['id'],
+                                  'Controllo AWP: ${a['matricola_awp']} (${a['nome_locale']})'),
+                            ),
                             onTap: () async {
                               await Navigator.push(
                                   context,
@@ -218,6 +263,13 @@ class RiepilogoGiornataPageState extends State<RiepilogoGiornataPage> {
                             title: Text('${d['codice_cliente']} - ${d['nome_locale']}',
                                 style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: const Text('Intervista salvata in bozza'),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              onPressed: () => eliminaBozza(
+                                  'intervista_soddisfazione',
+                                  d['id'],
+                                  'Intervista DR 15: ${d['codice_cliente']} - ${d['nome_locale']}'),
+                            ),
                           ),
                         )),
                     const SizedBox(height: 12),
@@ -231,6 +283,13 @@ class RiepilogoGiornataPageState extends State<RiepilogoGiornataPage> {
                             title: Text('Targa: ${m['targa'] ?? '-'} • Km: ${m['km_attuali'] ?? '-'}',
                                 style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: const Text('Scheda mezzo in bozza'),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              onPressed: () => eliminaBozza(
+                                  'controllo_automezzo',
+                                  m['id'],
+                                  'Controllo Automezzo: ${m['targa'] ?? '-'}'),
+                            ),
                           ),
                         )),
                     const SizedBox(height: 12),
@@ -244,6 +303,13 @@ class RiepilogoGiornataPageState extends State<RiepilogoGiornataPage> {
                             title: Text('Esattore: ${c['esattore'] ?? '-'} • Diff: € ${c['differenza'] ?? '0'}',
                                 style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: const Text('Verifica cassa in bozza'),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              onPressed: () => eliminaBozza(
+                                  'verifica_fondo_cassa',
+                                  c['id'],
+                                  'Verifica Fondo Cassa: ${c['esattore'] ?? '-'}'),
+                            ),
                           ),
                         )),
                   }),

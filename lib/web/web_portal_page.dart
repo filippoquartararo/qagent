@@ -6,6 +6,8 @@ import 'web_dashboard_widgets.dart';
 import 'web_login_page.dart';
 import 'web_permessi_page.dart';
 import 'web_sezioni_extra.dart';
+import 'web_controlli_nc_page.dart';
+
 
 class WebPortalPage extends StatefulWidget {
   final Map<String, dynamic> profiloUtente;
@@ -193,9 +195,28 @@ class WebPortalPageState extends State<WebPortalPage> {
                     selected: sezione == 'cassa',
                     onTap: () => setState(() => sezione = 'cassa'),
                   ),
-                if (isSuperAdmin) ...List.of({
-                  const Divider(),
-                  ListTile(
+                             ListTile(
+               leading: const Icon(Icons.report_problem, color: Colors.red),
+               title: const Text('Non Conformità'),
+               selected: sezione == 'non_conformita',
+               onTap: () => setState(() => sezione = 'non_conformita'),
+             ),
+             ListTile(
+               leading: const Icon(Icons.fact_check, color: Colors.indigo),
+               title: const Text('Copertura Controlli 2026'),
+               selected: sezione == 'copertura_2026',
+               onTap: () => setState(() => sezione = 'copertura_2026'),
+             ),
+             if (isSuperAdmin) ...List.of({
+               const Divider(),
+               ListTile(
+                 leading: const Icon(Icons.tune, color: Colors.teal),
+                 title: const Text('Regia Domande & NC'),
+                 selected: sezione == 'regia_domande',
+                 onTap: () => setState(() => sezione = 'regia_domande'),
+               ),
+
+    ListTile(
                     leading: const Icon(Icons.admin_panel_settings, color: Colors.indigo),
                     title: const Text('Gestione Permessi'),
                     selected: sezione == 'permessi',
@@ -210,6 +231,22 @@ class WebPortalPageState extends State<WebPortalPage> {
                 ? const Center(child: CircularProgressIndicator())
                 : sezione == 'permessi'
                     ? const GestionePermessiPage()
+                                     : sezione == 'non_conformita'
+                     ? Padding(
+                         padding: const EdgeInsets.all(20),
+                         child: GestioneNonConformitaWeb(
+                             nomeAdmin: '${widget.profiloUtente['nome_completo'] ?? 'Admin'}'),
+                       )
+                     : sezione == 'copertura_2026'
+                         ? const Padding(
+                             padding: EdgeInsets.all(20),
+                             child: CoperturaControlli2026Web(),
+                           )
+                         : sezione == 'regia_domande'
+                             ? const Padding(
+                                 padding: EdgeInsets.all(20),
+                                 child: RegiaDomandeWeb(),
+                               )
                     : sezione == 'automezzi'
                         ? buildTabellaAutomezzi()
                         : sezione == 'esercenti'
@@ -324,6 +361,228 @@ class WebPortalPageState extends State<WebPortalPage> {
           ),
         }),
       ),
+    );
+  }
+}
+class RegiaDomandeWeb extends StatefulWidget {
+  const RegiaDomandeWeb({super.key});
+
+  @override
+  State<RegiaDomandeWeb> createState() => RegiaDomandeWebState();
+}
+
+class RegiaDomandeWebState extends State<RegiaDomandeWeb> {
+  List<Map<String, dynamic>> domande = List.empty();
+  bool loading = true;
+  String moduloFiltro = 'CONTROLLO_ESERCENTE';
+
+  @override
+  void initState() {
+    super.initState();
+    carica();
+  }
+
+  Future<void> carica() async {
+    setState(() => loading = true);
+    final res = await Supabase.instance.client
+        .from('config_domande_controllo')
+        .select()
+        .order('ordine', ascending: true);
+    if (!mounted) return;
+    setState(() {
+      domande = List<Map<String, dynamic>>.from(res);
+      loading = false;
+    });
+  }
+
+  Future<void> aggiornaCampo(dynamic id, Map<String, dynamic> campi) async {
+    await Supabase.instance.client.from('config_domande_controllo').update(campi).eq('id', id);
+    carica();
+  }
+
+  Future<void> aggiungiNuovaDomanda() async {
+    final testoCtrl = TextEditingController();
+    String mod = moduloFiltro;
+    bool genNc = true;
+    String riscCrit = 'NO';
+    String dest = (mod == 'CONTROLLO_AUTOMEZZO' || mod == 'VERIFICA_FONDO_CASSA')
+        ? 'DIRETTORE_FILIALE'
+        : 'ESATTORE';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Aggiungi Nuova Domanda di Controllo'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: List.of({
+              DropdownButtonFormField<String>(
+                value: mod,
+                decoration: const InputDecoration(labelText: 'Modulo', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'CONTROLLO_ESERCENTE', child: Text('Controllo Esercente')),
+                  DropdownMenuItem(value: 'CONTROLLO_AWP', child: Text('Controllo AWP')),
+                  DropdownMenuItem(value: 'CONTROLLO_AUTOMEZZO', child: Text('Controllo Automezzo')),
+                ],
+                onChanged: (v) => setD(() => mod = v ?? mod),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: testoCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Testo della nuova domanda', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                title: const Text('Genera Non Conformità'),
+                value: genNc,
+                onChanged: (v) => setD(() => genNc = v),
+              ),
+              if (genNc) ...List.of({
+                DropdownButtonFormField<String>(
+                  value: riscCrit,
+                  decoration: const InputDecoration(
+                      labelText: 'Risposta che apre NC', border: OutlineInputBorder()),
+                  items: const [
+                    DropdownMenuItem(value: 'NO', child: Text('Se risposta = NO')),
+                    DropdownMenuItem(value: 'SI', child: Text('Se risposta = SI')),
+                  ],
+                  onChanged: (v) => setD(() => riscCrit = v ?? 'NO'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: dest,
+                  decoration: const InputDecoration(
+                      labelText: 'Destinatario NC', border: OutlineInputBorder()),
+                  items: const [
+                    DropdownMenuItem(value: 'ESATTORE', child: Text('Esattore del Locale')),
+                    DropdownMenuItem(value: 'DIRETTORE_FILIALE', child: Text('Direttore di Filiale')),
+                  ],
+                  onChanged: (v) => setD(() => dest = v ?? 'ESATTORE'),
+                ),
+              }),
+            }),
+          ),
+          actions: List.of({
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('SALVA DOMANDA')),
+          }),
+        ),
+      ),
+    );
+
+    if (ok != true || testoCtrl.text.trim().isEmpty) return;
+    final slug = 'extra_${DateTime.now().millisecondsSinceEpoch}';
+    await Supabase.instance.client.from('config_domande_controllo').insert({
+      'modulo': mod,
+      'codice_campo': slug,
+      'testo_domanda': testoCtrl.text.trim(),
+      'ordine': 99,
+      'attiva': true,
+      'domanda_extra': true,
+      'genera_nc': genNc,
+      'risposta_critica': riscCrit,
+      'ruolo_destinatario': dest,
+    });
+    carica();
+  }
+  @override
+  Widget build(BuildContext context) {
+    final filtrate = domande.where((d) => '${d['modulo']}' == moduloFiltro).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.of({
+        Row(
+          children: List.of({
+            const Icon(Icons.tune, color: Colors.indigo, size: 28),
+            const SizedBox(width: 10),
+            const Text('Regia Domande & Regole Non Conformità',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            const Spacer(),
+            FilledButton.icon(
+              onPressed: aggiungiNuovaDomanda,
+              icon: const Icon(Icons.add),
+              label: const Text('Nuova Domanda'),
+            ),
+          }),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          children: List.of({
+            ChoiceChip(
+              label: const Text('Controllo Esercente'),
+              selected: moduloFiltro == 'CONTROLLO_ESERCENTE',
+              onSelected: (_) => setState(() => moduloFiltro = 'CONTROLLO_ESERCENTE'),
+            ),
+            ChoiceChip(
+              label: const Text('Controllo AWP'),
+              selected: moduloFiltro == 'CONTROLLO_AWP',
+              onSelected: (_) => setState(() => moduloFiltro = 'CONTROLLO_AWP'),
+            ),
+            ChoiceChip(
+              label: const Text('Controllo Automezzo'),
+              selected: moduloFiltro == 'CONTROLLO_AUTOMEZZO',
+              onSelected: (_) => setState(() => moduloFiltro = 'CONTROLLO_AUTOMEZZO'),
+            ),
+            ChoiceChip(
+              label: const Text('Verifica Fondo Cassa'),
+              selected: moduloFiltro == 'VERIFICA_FONDO_CASSA',
+              onSelected: (_) => setState(() => moduloFiltro = 'VERIFICA_FONDO_CASSA'),
+            ),
+          }),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: loading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView.builder(
+                  itemCount: filtrate.length,
+                  itemBuilder: (_, i) {
+                    final d = filtrate[i];
+                    final genNc = d['genera_nc'] == true;
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      child: ListTile(
+                        title: Text('${d['testo_domanda']}',
+                            style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text(genNc
+                            ? 'Apre NC se risposta = ${d['risposta_critica']} • Destinatario: ${d['ruolo_destinatario']}'
+                            : 'Solo informativa (non apre Non Conformità)'),
+                        trailing: Wrap(
+                          spacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: List.of({
+                            if (genNc)
+                              DropdownButton<String>(
+                                value: '${d['ruolo_destinatario'] ?? 'ESATTORE'}',
+                                items: const [
+                                  DropdownMenuItem(value: 'ESATTORE', child: Text('Esattore')),
+                                  DropdownMenuItem(
+                                      value: 'DIRETTORE_FILIALE', child: Text('Dir. Filiale')),
+                                ],
+                                onChanged: (v) =>
+                                    aggiornaCampo(d['id'], {'ruolo_destinatario': v}),
+                              ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: List.of({
+                                const Text('Genera NC: '),
+                                Switch(
+                                  value: genNc,
+                                  onChanged: (v) => aggiornaCampo(d['id'], {'genera_nc': v}),
+                                ),
+                              }),
+                            ),
+                          }),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      }),
     );
   }
 }

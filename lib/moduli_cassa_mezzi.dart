@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:signature/signature.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ModuloAutomezzoPage extends StatefulWidget {
@@ -128,6 +129,7 @@ class ModuloFondoCassaPageState extends State<ModuloFondoCassaPage> {
   final teoricoCtrl = TextEditingController();
   final contatoCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
+  final firmaCtrl = SignatureController(penStrokeWidth: 3, penColor: Colors.black);
   double differenza = 0.0;
   bool salvataggio = false;
 
@@ -140,6 +142,21 @@ class ModuloFondoCassaPageState extends State<ModuloFondoCassaPage> {
   Future<void> salva() async {
     setState(() => salvataggio = true);
     try {
+      final storage = Supabase.instance.client.storage.from('allegati');
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final esattoreSlug =
+          esattoreCtrl.text.trim().isEmpty ? 'ESATTORE' : esattoreCtrl.text.trim().toUpperCase();
+      String firmaUrl = '';
+
+      if (firmaCtrl.isNotEmpty) {
+        final bytes = await firmaCtrl.toPngBytes();
+        if (bytes != null) {
+          final path = 'firme/cassa_${esattoreSlug}_$ts.png';
+          await storage.uploadBinary(path, bytes);
+          firmaUrl = storage.getPublicUrl(path);
+        }
+      }
+
       await Supabase.instance.client.from('verifica_fondo_cassa').insert({
         'operatore': widget.operatore,
         'esattore': esattoreCtrl.text.trim(),
@@ -147,6 +164,7 @@ class ModuloFondoCassaPageState extends State<ModuloFondoCassaPage> {
         'importo_contato': double.tryParse(contatoCtrl.text.replaceAll(',', '.')) ?? 0.0,
         'differenza': differenza,
         'note': noteCtrl.text.trim(),
+        'firma_esattore_url': firmaUrl,
         'stato_invio': 'bozza',
       });
       if (!mounted) return;
@@ -217,7 +235,16 @@ class ModuloFondoCassaPageState extends State<ModuloFondoCassaPage> {
                 maxLines: 3,
                 decoration: const InputDecoration(
                     labelText: 'Note Giustificative', border: OutlineInputBorder())),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            const Text("FIRMA DELL'ESATTORE:", style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Container(
+              decoration: BoxDecoration(border: Border.all(color: Colors.grey)),
+              child:
+                  Signature(controller: firmaCtrl, height: 130, backgroundColor: Colors.grey.shade100),
+            ),
+            TextButton(onPressed: () => firmaCtrl.clear(), child: const Text('Cancella Firma')),
+            const SizedBox(height: 10),
             salvataggio
                 ? const Center(child: CircularProgressIndicator())
                 : FilledButton.icon(
