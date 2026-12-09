@@ -57,8 +57,9 @@ class WebLoginPageState extends State<WebLoginPage> {
               flex: 6,
               child: Container(
                 color: const Color(0xFF075E54),
-                padding: const EdgeInsets.all(36),
+                padding: const EdgeInsets.all(48),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: List.of({
                     const Spacer(),
                     ClipRRect(
@@ -76,12 +77,9 @@ class WebLoginPageState extends State<WebLoginPage> {
                       style: TextStyle(color: Colors.white70, fontSize: 22, fontWeight: FontWeight.w500),
                     ),
                     const Spacer(),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Creato da Filippo Quartararo',
-                        style: TextStyle(color: Colors.white54, fontSize: 12),
-                      ),
+                    const Text(
+                      'Creato da Filippo Quartararo',
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
                     ),
                   }),
                 ),
