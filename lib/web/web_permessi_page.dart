@@ -110,6 +110,72 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
       );
     }
   }
+
+  Future<void> confermaEliminaUtente(Map<String, dynamic> utente) async {
+    final nome = (utente['nome_completo'] ?? utente['email']).toString();
+    final email = (utente['email'] ?? '').toString();
+
+    final conferma = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Elimina Utente'),
+          ],
+        ),
+        content: Text(
+          'Sei sicuro di voler eliminare definitivamente "$nome" ($email)?\n\nL\'utente non potrà più accedere al portale.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('ANNULLA'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.delete_forever),
+            label: const Text('ELIMINA DEFINITIVAMENTE'),
+          ),
+        ],
+      ),
+    );
+
+    if (conferma != true) return;
+
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'elimina-utente-web',
+        body: {'id': utente['id'], 'email': email},
+      );
+
+      final data = response.data;
+      if (response.status != 200 || (data is Map && data['error'] != null)) {
+        throw Exception(data is Map ? data['error'] : 'Errore ${response.status}');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        utenti.removeWhere((u) => u['id'] == utente['id']);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Utente $nome eliminato con successo.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Errore eliminazione: ${e.toString().replaceAll('Exception: ', '')}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
   void aggiungiCollegaDialog() {
     final nomeCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
@@ -377,6 +443,22 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
                           ),
                         );
                       }),
+                      const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.red,
+                              side: const BorderSide(color: Colors.red),
+                            ),
+                            onPressed: () => confermaEliminaUtente(u),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('ELIMINA QUESTO UTENTE'),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 );
