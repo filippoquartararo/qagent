@@ -9,7 +9,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
     url: 'https://xuykbpjsvlcidqfoymuy.supabase.co',
-    anonKey: 'sb_publishable_yqVtx6L8Fdmxc48BeOEdZQ_D3oKVFm0',
+    anonKey: 'sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD',
   );
   runApp(const QAgentApp());
 }
