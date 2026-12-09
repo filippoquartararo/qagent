@@ -10,6 +10,36 @@ class WebLoginPage extends StatefulWidget {
 }
 
 class WebLoginPageState extends State<WebLoginPage> {
+    @override
+  void initState() {
+    super.initState();
+    verificaSessioneAttiva();
+  }
+
+  Future<void> verificaSessioneAttiva() async {
+    final session = Supabase.instance.client.auth.currentSession;
+    final email = session?.user.email;
+    if (email == null || email.isEmpty) return;
+
+    setState(() => loading = true);
+    try {
+      final profilo = await Supabase.instance.client
+          .from('utenti_autorizzazioni')
+          .select()
+          .eq('email', email)
+          .single();
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => WebPortalPage(profiloUtente: profilo)),
+      );
+    } catch (_) {
+      // Se la sessione è scaduta o l'utente non è più abilitato, resta sulla schermata di login
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
   final emailCtrl = TextEditingController();
   final passCtrl = TextEditingController();
   bool loading = false;
