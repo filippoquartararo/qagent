@@ -47,7 +47,6 @@ class WebLoginPageState extends State<WebLoginPage> {
       if (mounted) setState(() => loading = false);
     }
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -58,29 +57,31 @@ class WebLoginPageState extends State<WebLoginPage> {
               flex: 6,
               child: Container(
                 color: const Color(0xFF075E54),
-                padding: const EdgeInsets.all(48),
+                padding: const EdgeInsets.all(36),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: List.of({
                     const Spacer(),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: Image.asset('assets/icona_qagent.png', width: 84, height: 84),
+                      borderRadius: BorderRadius.circular(24),
+                      child: Image.asset('assets/icona_qagent.png', width: 110, height: 110),
                     ),
                     const SizedBox(height: 24),
                     const Text(
-                      'QAgent • Portale R.G.I.',
-                      style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold),
+                      'QAgent',
+                      style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.bold),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 6),
                     const Text(
-                      'Analisi controlli ispettivi, gestione parco automezzi, verifiche fondo cassa e tracciabilità ricambi.',
-                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                      'Portale R.G.I.',
+                      style: TextStyle(color: Colors.white70, fontSize: 22, fontWeight: FontWeight.w500),
                     ),
                     const Spacer(),
-                    const Text(
-                      'Creato da Filippo Quartararo',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Creato da Filippo Quartararo',
+                        style: TextStyle(color: Colors.white54, fontSize: 12),
+                      ),
                     ),
                   }),
                 ),
