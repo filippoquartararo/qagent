@@ -51,6 +51,7 @@ class WebLoginPageState extends State<WebLoginPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: List.of({
           if (MediaQuery.of(context).size.width > 800)
             Expanded(
