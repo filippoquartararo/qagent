@@ -62,19 +62,39 @@ class WebLoginPageState extends State<WebLoginPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: List.of({
                     const Spacer(),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: Image.asset('assets/icona_qagent.png', width: 110, height: 110),
-                    ),
-                    const SizedBox(height: 24),
-                    const Text(
-                      'QAgent',
-                      style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Portale R.G.I.',
-                      style: TextStyle(color: Colors.white70, fontSize: 22, fontWeight: FontWeight.w500),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: List.of({
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(22),
+                          child: Image.asset('assets/icona_qagent.png', width: 96, height: 96),
+                        ),
+                        const SizedBox(width: 24),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: List.of({
+                            const Text(
+                              'QAgent',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 42,
+                                fontWeight: FontWeight.bold,
+                                height: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Portale R.G.I.',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          }),
+                        ),
+                      }),
                     ),
                     const Spacer(),
                     const Text(
