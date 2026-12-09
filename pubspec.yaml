@@ -28,9 +28,16 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: false
+  web:
+    generate: true
+    image_path: "assets/icona_qagent.png"
+    background_color: "#FFFFFF"
+    theme_color: "#25D366"
   image_path: "assets/icona_qagent.png"
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/icona_qagent.png"
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icona_qagent.png

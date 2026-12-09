@@ -10,23 +10,29 @@ class WebLoginPage extends StatefulWidget {
 }
 
 class WebLoginPageState extends State<WebLoginPage> {
-  final emailCtrl = TextEditingController(text: 'f.quartararo@retegiocoitalia.it');
+  final emailCtrl = TextEditingController();
   final passCtrl = TextEditingController();
   bool loading = false;
 
-  Future<void> accediWeb() async {
+  Future<void> accedi() async {
+    final email = emailCtrl.text.trim().toLowerCase();
+    final pass = passCtrl.text.trim();
+    if (email.isEmpty || pass.isEmpty) return;
+
     setState(() => loading = true);
     try {
-      final authRes = await Supabase.instance.client.auth.signInWithPassword(
-        email: emailCtrl.text.trim(),
-        password: passCtrl.text.trim(),
-      );
-      final email = authRes.user?.email ?? '';
+      await Supabase.instance.client.auth.signInWithPassword(email: email, password: pass);
       final profilo = await Supabase.instance.client
           .from('utenti_autorizzazioni')
           .select()
           .eq('email', email)
-          .single();
+          .maybeSingle();
+
+      if (profilo == null || profilo['attivo'] != true) {
+        await Supabase.instance.client.auth.signOut();
+        throw Exception('Utente non autorizzato o disabilitato.');
+      }
+
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
@@ -35,7 +41,7 @@ class WebLoginPageState extends State<WebLoginPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Credenziali non valide: $e'), backgroundColor: Colors.red),
+        SnackBar(content: Text('Accesso negato: $e'), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => loading = false);
@@ -47,36 +53,39 @@ class WebLoginPageState extends State<WebLoginPage> {
     return Scaffold(
       body: Row(
         children: List.of({
-          Expanded(
-            flex: 5,
-            child: Container(
-              color: Colors.indigo.shade900,
-              padding: const EdgeInsets.all(48),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: List.of({
-                  Container(
-                    width: 84,
-                    height: 84,
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    alignment: Alignment.center,
-                    child: Text('Q',
-                        style: TextStyle(
-                            fontSize: 50, fontWeight: FontWeight.w900, color: Colors.indigo.shade900)),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text('QAgent • Portale Direzionale',
-                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: Colors.white)),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Analisi controlli ispettivi, gestione parco automezzi, verifiche fondo cassa e tracciabilità ricambi.',
-                    style: TextStyle(fontSize: 16, color: Colors.white70, height: 1.5),
-                  ),
-                }),
+          if (MediaQuery.of(context).size.width > 800)
+            Expanded(
+              flex: 6,
+              child: Container(
+                color: const Color(0xFF075E54),
+                padding: const EdgeInsets.all(48),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: List.of({
+                    const Spacer(),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.asset('assets/icona_qagent.png', width: 84, height: 84),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'QAgent • Portale R.G.I.',
+                      style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Analisi controlli ispettivi, gestione parco automezzi, verifiche fondo cassa e tracciabilità ricambi.',
+                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                    ),
+                    const Spacer(),
+                    const Text(
+                      'Creato da Filippo Quartararo',
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
+                  }),
+                ),
               ),
             ),
-          ),
           Expanded(
             flex: 4,
             child: Center(
@@ -89,35 +98,40 @@ class WebLoginPageState extends State<WebLoginPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: List.of({
                       const Text('Accesso Ufficio',
-                          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       const Text('Inserisci le tue credenziali aziendali autorizzate',
                           style: TextStyle(color: Colors.grey)),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 24),
                       TextField(
                         controller: emailCtrl,
                         decoration: const InputDecoration(
-                            labelText: 'Email Aziendale',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.email_outlined)),
+                          labelText: 'Email Aziendale',
+                          prefixIcon: Icon(Icons.email_outlined),
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       TextField(
                         controller: passCtrl,
                         obscureText: true,
-                        onSubmitted: (_) => accediWeb(),
+                        onSubmitted: (_) => accedi(),
                         decoration: const InputDecoration(
-                            labelText: 'Password',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.lock_outline)),
+                          labelText: 'Password',
+                          prefixIcon: Icon(Icons.lock_outline),
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                       const SizedBox(height: 24),
                       loading
                           ? const Center(child: CircularProgressIndicator())
                           : FilledButton(
-                              onPressed: accediWeb,
-                              style: FilledButton.styleFrom(padding: const EdgeInsets.all(18)),
-                              child: const Text('ENTRA NEL PORTALE', style: TextStyle(fontSize: 15)),
+                              onPressed: accedi,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF128C7E),
+                                padding: const EdgeInsets.all(16),
+                              ),
+                              child: const Text('ENTRA NEL PORTALE'),
                             ),
                     }),
                   ),
