@@ -17,6 +17,8 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
   final filialeCtrl = TextEditingController();
   final esattoreCtrl = TextEditingController();
   final matCtrl = TextEditingController();
+  final scadenzaCtrl = TextEditingController();
+  final qrcodeCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
 
   String caricaCash = 'NON VERIFICATO';
@@ -36,8 +38,10 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
 
   bool salvataggio = false;
   bool caricamentoApp = false;
-  List<Map<String, dynamic>> localiTrovati = List.empty();
-  List<Map<String, dynamic>> apparecchiLocale = List.empty();
+  List<Map<String, dynamic>> localiTrovati = [];
+  List<Map<String, dynamic>> apparecchiLocale = [];
+  List<Map<String, dynamic>> domandeExtra = [];
+  final Map<String, String> risposteExtra = {};
   Map<String, Map<String, dynamic>> compilatiOggi = {};
   String? pkaSelezionato;
   dynamic idRecordInModifica;
@@ -45,11 +49,30 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
   @override
   void initState() {
     super.initState();
+    caricaDomandeExtra();
     if (widget.recordIniziale != null) {
       caricaDaRecordEsistente(widget.recordIniziale!);
     }
   }
-
+  Future<void> caricaDomandeExtra() async {
+    try {
+      final res = await Supabase.instance.client
+          .from('config_domande_controllo')
+          .select()
+          .eq('modulo', 'CONTROLLO_AWP')
+          .eq('attiva', true)
+          .eq('domanda_extra', true)
+          .order('ordine');
+      if (!mounted) return;
+      setState(() {
+        domandeExtra = List<Map<String, dynamic>>.from(res);
+        for (final d in domandeExtra) {
+          final cod = '${d['codice_campo']}';
+          risposteExtra.putIfAbsent(cod, () => 'SI');
+        }
+      });
+    } catch (_) {}
+  }
   void caricaDaRecordEsistente(Map<String, dynamic> r) {
     idRecordInModifica = r['id'];
     codCtrl.text = '${r['codice_cliente'] ?? ''}';
@@ -57,6 +80,8 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
     filialeCtrl.text = '${r['filiale'] ?? ''}';
     esattoreCtrl.text = '${r['esattore'] ?? ''}';
     matCtrl.text = '${r['matricola_awp'] ?? ''}';
+    scadenzaCtrl.text = '${r['scadenza'] ?? ''}';
+    qrcodeCtrl.text = '${r['qrcode'] ?? ''}';
     noteCtrl.text = '${r['note'] ?? ''}';
     cercaLocaleCtrl.text = '${codCtrl.text} - ${nomeLocaleCtrl.text}';
     caricaCash = '${r['carica_fisica_cash'] ?? 'NON VERIFICATO'}';
@@ -73,8 +98,14 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
     pulitoInterno = '${r['apparecchio_internamente_pulito'] ?? 'SI'}';
     cambiamoneteAncorato = '${r['cambiamonete_ancorato'] ?? 'NON VERIFICATO'}';
     batteriaContinuita = '${r['batteria_gruppo_continuita'] ?? 'NON VERIFICATO'}';
+    if (r['risposte_extra'] is Map) {
+      (r['risposte_extra'] as Map).forEach((k, v) {
+        risposteExtra['$k'] = '$v';
+      });
+    }
     caricaApparecchiDelLocale(codCtrl.text);
   }
+
   void resetRispostePerNuovaMacchina() {
     idRecordInModifica = null;
     caricaCash = 'NON VERIFICATO';
@@ -91,7 +122,12 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
     pulitoInterno = 'SI';
     cambiamoneteAncorato = 'NON VERIFICATO';
     batteriaContinuita = 'NON VERIFICATO';
+    scadenzaCtrl.clear();
+    qrcodeCtrl.clear();
     noteCtrl.clear();
+    for (final d in domandeExtra) {
+      risposteExtra['${d['codice_campo']}'] = 'SI';
+    }
   }
 
   void impostaLocale(Map<String, dynamic> loc) {
@@ -103,7 +139,7 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
     esattoreCtrl.text = '${loc['EsattoreNome'] ?? ''}'.trim();
     cercaLocaleCtrl.text = '$idLoc - $nomeLoc';
     setState(() {
-      localiTrovati = List.empty();
+      localiTrovati = [];
       pkaSelezionato = null;
       matCtrl.clear();
       resetRispostePerNuovaMacchina();
@@ -114,7 +150,7 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
   Future<void> cercaLocale(String testo) async {
     final q = testo.trim();
     if (q.length < 2) {
-      setState(() => localiTrovati = List.empty());
+      setState(() => localiTrovati = []);
       return;
     }
     final res = await Supabase.instance.client
@@ -176,14 +212,14 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
   }
 
   Widget chipDomanda(String titolo, String val, Function(String) onSet) {
-    final opzioni = List.of({'SI', 'NO', 'NON VERIFICATO'});
+    final opzioni = ['SI', 'NO', 'NON VERIFICATO'];
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 5),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
-          children: List.of({
+          children: [
             Text(titolo,
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
@@ -195,14 +231,15 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
                   .map((o) => ChoiceChip(
                       label: Text(o, style: const TextStyle(fontSize: 12)),
                       selected: val == o,
-                      onSelected: (_) => onSet(o)))
+                      onSelected: (sel) => onSet(o)))
                   .toList(),
             ),
-          }),
+          ],
         ),
       ),
     );
   }
+
   Future<void> salva() async {
     final mat = matCtrl.text.trim().toUpperCase();
     if (mat.isEmpty) {
@@ -241,7 +278,10 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
       'apparecchio_internamente_pulito': pulitoInterno,
       'cambiamonete_ancorato': cambiamoneteAncorato,
       'batteria_gruppo_continuita': batteriaContinuita,
+      'scadenza': scadenzaCtrl.text.trim(),
+      'qrcode': qrcodeCtrl.text.trim(),
       'note': noteCtrl.text.trim(),
+      'risposte_extra': risposteExtra,
       'stato_invio': 'bozza',
     };
 
@@ -283,7 +323,7 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
-          children: List.of({
+          children: [
             TextField(
               controller: cercaLocaleCtrl,
               onChanged: cercaLocale,
@@ -310,7 +350,7 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
             if (caricamentoApp)
               const Padding(
                   padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator())),
-            if (apparecchiLocale.isNotEmpty) ...List.of({
+            if (apparecchiLocale.isNotEmpty) ...[
               DropdownButtonFormField<String>(
                 value: pkaSelezionato,
                 isExpanded: true,
@@ -328,7 +368,7 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
                   return DropdownMenuItem<String>(
                     value: '${a['PKA']}',
                     child: Row(
-                      children: List.of({
+                      children: [
                         Icon(
                           Icons.circle,
                           size: 13,
@@ -345,7 +385,7 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
                             ),
                           ),
                         ),
-                      }),
+                      ],
                     ),
                   );
                 }).toList(),
@@ -356,7 +396,7 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
                 },
               ),
               const SizedBox(height: 10),
-            }),
+            ],
             if (idRecordInModifica != null)
               Container(
                 padding: const EdgeInsets.all(8),
@@ -397,14 +437,35 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
                 (v) => setState(() => pulitoInterno = v)),
             chipDomanda('Cambiamonete Ancorato', cambiamoneteAncorato,
                 (v) => setState(() => cambiamoneteAncorato = v)),
-            chipDomanda('Batteria Gruppo Continuità OK', batteriaContinuita,
+            chipDomanda('Batteria Gruppo Continuità', batteriaContinuita,
                 (v) => setState(() => batteriaContinuita = v)),
+            if (domandeExtra.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Text('DOMANDE EXTRA REGIA',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.purple)),
+              ...domandeExtra.map((d) {
+                final cod = '${d['codice_domanda']}';
+                final testo = '${d['testo_domanda'] ?? cod}';
+                return chipDomanda(
+                    testo, risposteExtra[cod] ?? 'SI', (v) => setState(() => risposteExtra[cod] = v));
+              }),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+                controller: qrcodeCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Codice QR / Identificativo Esterno', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(
+                controller: scadenzaCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Scadenza / Data Prossima Verifica', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             TextField(
                 controller: noteCtrl,
                 maxLines: 3,
-                decoration:
-                    const InputDecoration(labelText: 'Note / Anomalie AWP', border: OutlineInputBorder())),
+                decoration: const InputDecoration(
+                    labelText: 'Note / Rilievi', border: OutlineInputBorder())),
             const SizedBox(height: 16),
             salvataggio
                 ? const Center(child: CircularProgressIndicator())
@@ -412,13 +473,12 @@ class ModuloAwpPageState extends State<ModuloAwpPage> {
                     onPressed: salva,
                     style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
                     icon: const Icon(Icons.save),
-                    label: Text(idRecordInModifica != null
-                        ? 'AGGIORNA CONTROLLO AWP'
-                        : 'SALVA CONTROLLO AWP'),
+                    label: const Text('SALVA CONTROLLO AWP'),
                   ),
-          }),
+          ],
         ),
       ),
     );
   }
 }
+

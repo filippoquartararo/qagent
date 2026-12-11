@@ -494,6 +494,9 @@ class RegiaDomandeWebState extends State<RegiaDomandeWeb> {
                   DropdownMenuItem(value: 'CONTROLLO_ESERCENTE', child: Text('Controllo Esercente')),
                   DropdownMenuItem(value: 'CONTROLLO_AWP', child: Text('Controllo AWP')),
                   DropdownMenuItem(value: 'CONTROLLO_AUTOMEZZO', child: Text('Controllo Automezzo')),
+                  DropdownMenuItem(value: 'ESATTORE', child: Text('Esattore del Locale')),
+                  DropdownMenuItem(value: 'DIRETTORE_FILIALE', child: Text('Direttore di Filiale')),
+                  DropdownMenuItem(value: 'ENTRAMBI', child: Text('Entrambi (Esattore + Dir. Filiale)')),
                 ],
                 onChanged: (v) => setD(() => mod = v ?? mod),
               ),
@@ -632,6 +635,8 @@ class RegiaDomandeWebState extends State<RegiaDomandeWeb> {
                                   DropdownMenuItem(value: 'ESATTORE', child: Text('Esattore')),
                                   DropdownMenuItem(
                                       value: 'DIRETTORE_FILIALE', child: Text('Dir. Filiale')),
+                                  DropdownMenuItem(
+                                      value: 'ENTRAMBI', child: Text('Entrambi')),
                                 ],
                                 onChanged: (v) =>
                                     aggiornaCampo(d['id'], {'ruolo_destinatario': v}),

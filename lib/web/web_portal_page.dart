@@ -260,14 +260,25 @@ class WebPortalPageState extends State<WebPortalPage> {
                                         ? SezioneGenericaWeb(
                                             titolo: 'Controlli Esercenti',
                                             tabella: 'controllo_esercente',
-                                            colonne: List.of({
+                                            colonne: const [
                                               'id',
+                                              'data_controllo',
+                                              'operatore',
+                                              'filiale',
                                               'codice_cliente',
                                               'ragione_sociale',
+                                              'ludopatia_esposta',
+                                              'divieto_minori',
+                                              'tabella_giochi_proibiti',
                                               'licenza_tulps',
                                               'area_gioco_dedicata',
+                                              'pc_raccolta_scommesse',
+                                              'corrispondenza_cash_awp',
+                                              'altro_gestore_presente',
+                                              'posizionamento_pda_cavi',
+                                              'scadenza',
                                               'note'
-                                            }),
+                                            ],
                                             isSuperAdmin: isSuperAdmin,
                                             puoScrivere:
                                                 livello('perm_controlli_locali') == 'scrittura',
@@ -276,14 +287,33 @@ class WebPortalPageState extends State<WebPortalPage> {
                                             ? SezioneGenericaWeb(
                                                 titolo: 'Controlli AWP',
                                                 tabella: 'controllo_awp',
-                                                colonne: List.of({
+                                                colonne: const [
                                                   'id',
+                                                  'data_controllo',
+                                                  'operatore',
+                                                  'filiale',
+                                                  'esattore',
                                                   'codice_cliente',
+                                                  'nome_locale',
                                                   'matricola_awp',
-                                                  'sigilli_integri',
+                                                  'carica_fisica_cash',
+                                                  'scheda_ancorata_mobile',
+                                                  'ludopatia_presente_awp',
+                                                  'pulsanti_esternamente_integri',
                                                   'nulla_osta_esposto',
+                                                  'etichetta_esterna_presente',
+                                                  'sigilli_integri',
+                                                  'scheda_esplicativa_presente',
+                                                  'luci_testatina_funzionanti',
+                                                  'luci_plancia_funzionanti',
+                                                  'apparecchio_esternamente_pulito',
+                                                  'apparecchio_internamente_pulito',
+                                                  'cambiamonete_ancorato',
+                                                  'batteria_gruppo_continuita',
+                                                  'qrcode',
+                                                  'scadenza',
                                                   'note'
-                                                }),
+                                                ],
                                                 isSuperAdmin: isSuperAdmin,
                                                 puoScrivere:
                                                     livello('perm_controlli_locali') == 'scrittura',
@@ -292,14 +322,23 @@ class WebPortalPageState extends State<WebPortalPage> {
                                                 ? SezioneGenericaWeb(
                                                     titolo: 'Interviste Soddisfazione DR 15',
                                                     tabella: 'intervista_soddisfazione',
-                                                    colonne: List.of({
+                                                    colonne: const [
                                                       'id',
+                                                      'operatore',
                                                       'codice_cliente',
                                                       'nome_locale',
+                                                      'nome_esattore',
+                                                      'tempi_risposta_guasti',
+                                                      'tempi_risposta_ricarica_change',
+                                                      'professionalita_esattore',
+                                                      'cortesia_dialogo_esattore',
+                                                      'nome_tecnico_installatore',
+                                                      'professionalita_tecnico',
+                                                      'cortesia_dialogo_tecnico',
                                                       'soddisfatto_awp',
                                                       'consiglierebbe_rgi',
                                                       'suggerimenti_note'
-                                                    }),
+                                                    ],
                                                     isSuperAdmin: isSuperAdmin,
                                                     puoScrivere:
                                                         livello('perm_soddisfazione') == 'scrittura',
@@ -308,19 +347,27 @@ class WebPortalPageState extends State<WebPortalPage> {
                                                     ? SezioneGenericaWeb(
                                                         titolo: 'Verifiche Fondo Cassa',
                                                         tabella: 'verifica_fondo_cassa',
-                                                        colonne: List.of({
+                                                        colonne: const [
                                                           'id',
-                                                          'esattore',
-                                                          'importo_teorico',
-                                                          'importo_contato',
+                                                          'operatore',
+                                                          'filiale',
+                                                          'nome_esattore_cassiere',
+                                                          'importo_fondo_cassa_athena',
+                                                          'importo_fondo_cassa_contato',
+                                                          'scarti_athena',
+                                                          'non_presenti_athena',
+                                                          'totale_rilevato',
                                                           'differenza',
+                                                          'ricevi_report_change',
+                                                          'ricevi_report_maturato',
                                                           'note'
-                                                        }),
+                                                        ],
                                                         isSuperAdmin: isSuperAdmin,
                                                         puoScrivere:
-livello('perm_fondo_cassa') == 'scrittura',
-)
-: DashboardGraficiMezzi(mezzi: mezzi),
+                                                            livello('perm_fondo_cassa') == 'scrittura',
+                                                      )
+                                                    : DashboardGraficiMezzi(mezzi: mezzi),
+
 ),
 }),
 ),
@@ -368,11 +415,18 @@ livello('perm_fondo_cassa') == 'scrittura',
                   DataColumn(label: Text('Azioni')),
                 ],
                 rows: mezziFiltrati.map((m) {
-                  final danni =
+                                    final danni =
                       (m['descrizione_danni_carrozzeria'] ?? '').toString().trim().isNotEmpty;
+                  String dataFormattata = '${m['informazioni_cronologiche'] ?? '-'}';
+                  final parsed = DateTime.tryParse(dataFormattata);
+                  if (parsed != null) {
+                    final loc = parsed.toLocal();
+                    dataFormattata =
+                        '${loc.day.toString().padLeft(2, '0')}/${loc.month.toString().padLeft(2, '0')}/${loc.year} ${loc.hour.toString().padLeft(2, '0')}.${loc.minute.toString().padLeft(2, '0')}.${loc.second.toString().padLeft(2, '0')}';
+                  }
                   return DataRow(
                     cells: <DataCell>[
-                      DataCell(Text('${m['informazioni_cronologiche'] ?? '-'}')),
+                      DataCell(Text(dataFormattata)),
                       DataCell(Text('${m['targa'] ?? '-'}',
                           style: const TextStyle(fontWeight: FontWeight.bold))),
                       DataCell(Text('${m['driver'] ?? '-'}')),

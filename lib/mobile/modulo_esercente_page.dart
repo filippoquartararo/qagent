@@ -21,6 +21,7 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
   final nomeAltroGestCtrl = TextEditingController();
   final numAltroGestCtrl = TextEditingController();
   final concAltroGestCtrl = TextEditingController();
+  final scadenzaCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
 
   String ludopatiaEsposta = 'SI';
@@ -33,15 +34,18 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
   String altroGestore = 'NO';
   String posizPdaCavi = 'SI';
 
-  List<XFile> foto = List.empty();
-  List<String> fotoEsistentiUrls = List.empty();
-  List<Map<String, dynamic>> localiTrovati = List.empty();
+  List<XFile> foto = [];
+  List<String> fotoEsistentiUrls = [];
+  List<Map<String, dynamic>> localiTrovati = [];
+  List<Map<String, dynamic>> domandeExtra = [];
+  final Map<String, String> risposteExtra = {};
   bool salvataggio = false;
   dynamic idRecordInModifica;
 
   @override
   void initState() {
     super.initState();
+    caricaDomandeExtra();
     if (widget.recordIniziale != null) {
       final r = widget.recordIniziale!;
       idRecordInModifica = r['id'];
@@ -61,13 +65,38 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
       numAltroGestCtrl.text = '${r['num_awp_altro_gestore'] ?? ''}';
       concAltroGestCtrl.text = '${r['concessionario_altro_gestore'] ?? ''}';
       posizPdaCavi = '${r['posizionamento_pda_cavi'] ?? 'SI'}';
+      scadenzaCtrl.text = '${r['scadenza'] ?? ''}';
       noteCtrl.text = '${r['note'] ?? ''}';
+      if (r['risposte_extra'] is Map) {
+        (r['risposte_extra'] as Map).forEach((k, v) {
+          risposteExtra['$k'] = '$v';
+        });
+      }
       final rawUrls = '${r['foto_urls'] ?? ''}'.trim();
       if (rawUrls.isNotEmpty) {
         fotoEsistentiUrls = rawUrls.split('\n').where((u) => u.trim().isNotEmpty).toList();
       }
       caricaRagioneSociale(codCtrl.text);
     }
+  }
+    Future<void> caricaDomandeExtra() async {
+    try {
+      final res = await Supabase.instance.client
+          .from('config_domande_controllo')
+          .select()
+          .eq('modulo', 'CONTROLLO_ESERCENTE')
+          .eq('attiva', true)
+          .eq('domanda_extra', true)
+          .order('ordine');
+      if (!mounted) return;
+      setState(() {
+        domandeExtra = List<Map<String, dynamic>>.from(res);
+        for (final d in domandeExtra) {
+          final cod = '${d['codice_campo']}';
+          risposteExtra.putIfAbsent(cod, () => 'SI');
+        }
+      });
+    } catch (_) {}
   }
   Future<void> caricaRagioneSociale(String idLoc) async {
     if (idLoc.isEmpty) return;
@@ -91,13 +120,13 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
     filialeCtrl.text = '${loc['Filiale'] ?? ''}'.trim();
     ragSocCtrl.text = '${loc['RagioneSociale'] ?? ''}'.trim();
     cercaLocaleCtrl.text = '$idLoc - $nomeLoc';
-    setState(() => localiTrovati = List.empty());
+    setState(() => localiTrovati = []);
   }
 
   Future<void> cercaLocale(String testo) async {
     final q = testo.trim();
     if (q.length < 2) {
-      setState(() => localiTrovati = List.empty());
+      setState(() => localiTrovati = []);
       return;
     }
     final res = await Supabase.instance.client
@@ -114,26 +143,25 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
     if (!mounted) return;
     setState(() => localiTrovati = mappaUnici.values.take(10).toList());
   }
-
   Future<void> scattaFoto() async {
     final img = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 70);
-    if (img != null) setState(() => foto = List.of({...foto, img}));
+    if (img != null) setState(() => foto = [...foto, img]);
   }
 
   Future<void> scegliDaGalleria() async {
     final imgs = await ImagePicker().pickMultiImage(imageQuality: 70);
-    if (imgs.isNotEmpty) setState(() => foto = List.of({...foto, ...imgs}));
+    if (imgs.isNotEmpty) setState(() => foto = [...foto, ...imgs]);
   }
 
   Widget chipSiNo(String titolo, String val, Function(String) onSet) {
-    final opzioni = List.of({'SI', 'NO', 'NON VERIFICATO'});
+    final opzioni = ['SI', 'NO', 'NON VERIFICATO'];
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 5),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
-          children: List.of({
+          children: [
             Text(titolo,
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
@@ -145,14 +173,15 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
                   .map((o) => ChoiceChip(
                       label: Text(o, style: const TextStyle(fontSize: 12)),
                       selected: val == o,
-                      onSelected: (_) => onSet(o)))
+                      onSelected: (sel) => onSet(o)))
                   .toList(),
             ),
-          }),
+          ],
         ),
       ),
     );
   }
+
   Future<void> salva() async {
     setState(() => salvataggio = true);
     final now = DateTime.now();
@@ -170,7 +199,6 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
         await storage.uploadBinary(path, bytes);
         urls.add(storage.getPublicUrl(path));
       }
-
       final payload = {
         'informazioni_cronologiche': now.toIso8601String(),
         'operatore': widget.operatore,
@@ -190,8 +218,10 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
         'num_awp_altro_gestore': altroGestore == 'SI' ? numAltroGestCtrl.text.trim() : '',
         'concessionario_altro_gestore': altroGestore == 'SI' ? concAltroGestCtrl.text.trim() : '',
         'posizionamento_pda_cavi': posizPdaCavi,
+        'scadenza': scadenzaCtrl.text.trim(),
         'note': noteCtrl.text.trim(),
         'foto_urls': urls.join('\n'),
+        'risposte_extra': risposteExtra,
         'stato_invio': 'bozza',
       };
 
@@ -219,7 +249,6 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
       if (mounted) setState(() => salvataggio = false);
     }
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -227,7 +256,7 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
-          children: List.of({
+          children: [
             TextField(
               controller: cercaLocaleCtrl,
               onChanged: cercaLocale,
@@ -271,7 +300,7 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
                 (v) => setState(() => corrispCashAwp = v)),
             chipSiNo('Presenza Altro Gestore', altroGestore,
                 (v) => setState(() => altroGestore = v)),
-            if (altroGestore == 'SI') ...List.of({
+            if (altroGestore == 'SI') ...[
               const SizedBox(height: 8),
               TextField(
                   controller: nomeAltroGestCtrl,
@@ -289,62 +318,58 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
                   decoration: const InputDecoration(
                       labelText: 'Concessionario Altro Gestore', border: OutlineInputBorder())),
               const SizedBox(height: 8),
-            }),
+            ],
             chipSiNo('Posizionamento PDA e Cavi Conforme', posizPdaCavi,
                 (v) => setState(() => posizPdaCavi = v)),
+            if (domandeExtra.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Text('DOMANDE EXTRA REGIA',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.indigo)),
+              ...domandeExtra.map((d) {
+               final cod = '${d['codice_campo']}';
+                final testo = '${d['testo_domanda'] ?? cod}';
+                return chipSiNo(
+                    testo, risposteExtra[cod] ?? 'SI', (v) => setState(() => risposteExtra[cod] = v));
+              }),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+                controller: scadenzaCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Scadenza / Data Prossima Verifica', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             TextField(
                 controller: noteCtrl,
                 maxLines: 3,
-                decoration:
-                    const InputDecoration(labelText: 'Note / Rilievi', border: OutlineInputBorder())),
+                decoration: const InputDecoration(
+                    labelText: 'Note / Rilievi', border: OutlineInputBorder())),
             const SizedBox(height: 12),
             Row(
-              children: List.of({
+              children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                      onPressed: scattaFoto,
-                      icon: const Icon(Icons.camera_alt),
-                      label: const Text('Scatta Foto')),
+                    onPressed: scattaFoto,
+                    icon: const Icon(Icons.camera_alt),
+                    label: const Text('SCATTA FOTO'),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                      onPressed: scegliDaGalleria,
-                      icon: const Icon(Icons.photo_library),
-                      label: const Text('Galleria')),
+                    onPressed: scegliDaGalleria,
+                    icon: const Icon(Icons.photo_library),
+                    label: const Text('GALLERIA'),
+                  ),
                 ),
-              }),
+              ],
             ),
-            if (foto.isNotEmpty || fotoEsistentiUrls.isNotEmpty) ...List.of({
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: List.of({
-                  ...foto.asMap().entries.map((e) => Stack(
-                        children: List.of({
-                          Image.file(File(e.value.path), width: 70, height: 70, fit: BoxFit.cover),
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: InkWell(
-                              onTap: () => setState(() {
-                                final copia = List<XFile>.from(foto);
-                                copia.removeAt(e.key);
-                                foto = copia;
-                              }),
-                              child: const CircleAvatar(
-                                  radius: 10,
-                                  backgroundColor: Colors.red,
-                                  child: Icon(Icons.close, size: 12, color: Colors.white)),
-                            ),
-                          ),
-                        }),
-                      )),
-                }),
+            if (fotoEsistentiUrls.isNotEmpty || foto.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                    'Foto allegate: ${fotoEsistentiUrls.length + foto.length}',
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
               ),
-            }),
             const SizedBox(height: 16),
             salvataggio
                 ? const Center(child: CircularProgressIndicator())
@@ -352,11 +377,9 @@ class ModuloEsercentePageState extends State<ModuloEsercentePage> {
                     onPressed: salva,
                     style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
                     icon: const Icon(Icons.save),
-                    label: Text(idRecordInModifica != null
-                        ? 'AGGIORNA CONTROLLO ESERCENTE'
-                        : 'SALVA CONTROLLO ESERCENTE'),
+                    label: const Text('SALVA CONTROLLO ESERCENTE'),
                   ),
-          }),
+          ],
         ),
       ),
     );
