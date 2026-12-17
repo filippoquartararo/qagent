@@ -31,12 +31,16 @@ class ModuloAutomezzoPageState extends State<ModuloAutomezzoPage> {
   String funzionalitaGps = 'Funzionante';
   String dr31Presente = 'Sì';
 
-    final Map<String, Uint8List?> fotoLati = {
+      final Map<String, Uint8List?> fotoLati = {
     'Anteriore': null,
     'Posteriore': null,
     'Lato Destro': null,
     'Lato Sinistro': null,
+    'Cabina': null,
+    'Vano di Carico': null,
+    'Tachigrafo con Km': null,
   };
+
 
   final firmaDriverCtrl = SignatureController(penStrokeWidth: 3, penColor: Colors.black);
 

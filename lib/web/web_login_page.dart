@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'web_portal_page.dart';
 
@@ -10,7 +11,11 @@ class WebLoginPage extends StatefulWidget {
 }
 
 class WebLoginPageState extends State<WebLoginPage> {
-    @override
+  final emailCtrl = TextEditingController();
+  final passCtrl = TextEditingController();
+  bool loading = false;
+
+  @override
   void initState() {
     super.initState();
     verificaSessioneAttiva();
@@ -35,14 +40,9 @@ class WebLoginPageState extends State<WebLoginPage> {
         MaterialPageRoute(builder: (_) => WebPortalPage(profiloUtente: profilo)),
       );
     } catch (_) {
-      // Se la sessione è scaduta o l'utente non è più abilitato, resta sulla schermata di login
       if (mounted) setState(() => loading = false);
     }
   }
-
-  final emailCtrl = TextEditingController();
-  final passCtrl = TextEditingController();
-  bool loading = false;
 
   Future<void> accedi() async {
     final email = emailCtrl.text.trim().toLowerCase();
@@ -64,6 +64,7 @@ class WebLoginPageState extends State<WebLoginPage> {
       }
 
       if (!mounted) return;
+      TextInput.finishAutofillContext(shouldSave: true);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => WebPortalPage(profiloUtente: profilo)),
@@ -82,7 +83,7 @@ class WebLoginPageState extends State<WebLoginPage> {
     return Scaffold(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: List.of({
+        children: [
           if (MediaQuery.of(context).size.width > 800)
             Expanded(
               flex: 6,
@@ -91,21 +92,21 @@ class WebLoginPageState extends State<WebLoginPage> {
                 padding: const EdgeInsets.all(48),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: List.of({
+                  children: [
                     const Spacer(),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
-                      children: List.of({
+                      children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(22),
                           child: Image.asset('assets/icona_qagent.png', width: 96, height: 96),
                         ),
                         const SizedBox(width: 24),
-                        Column(
+                        const Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
-                          children: List.of({
-                            const Text(
+                          children: [
+                            Text(
                               'QAgent',
                               style: TextStyle(
                                 color: Colors.white,
@@ -114,8 +115,8 @@ class WebLoginPageState extends State<WebLoginPage> {
                                 height: 1.1,
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            const Text(
+                            SizedBox(height: 6),
+                            Text(
                               'Portale R.G.I.',
                               style: TextStyle(
                                 color: Colors.white70,
@@ -123,16 +124,16 @@ class WebLoginPageState extends State<WebLoginPage> {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
-                          }),
+                          ],
                         ),
-                      }),
+                      ],
                     ),
                     const Spacer(),
                     const Text(
                       'Creato da Filippo Quartararo',
                       style: TextStyle(color: Colors.white54, fontSize: 12),
                     ),
-                  }),
+                  ],
                 ),
               ),
             ),
@@ -143,53 +144,60 @@ class WebLoginPageState extends State<WebLoginPage> {
                 constraints: const BoxConstraints(maxWidth: 380),
                 child: Padding(
                   padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: List.of({
-                      const Text('Accesso Ufficio',
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      const Text('Inserisci le tue credenziali aziendali autorizzate',
-                          style: TextStyle(color: Colors.grey)),
-                      const SizedBox(height: 24),
-                      TextField(
-                        controller: emailCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Email Aziendale',
-                          prefixIcon: Icon(Icons.email_outlined),
-                          border: OutlineInputBorder(),
+                  child: AutofillGroup(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('Accesso Ufficio',
+                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        const Text('Inserisci le tue credenziali aziendali autorizzate',
+                            style: TextStyle(color: Colors.grey)),
+                        const SizedBox(height: 24),
+                        TextField(
+                          controller: emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.username, AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Email Aziendale',
+                            prefixIcon: Icon(Icons.email_outlined),
+                            border: OutlineInputBorder(),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: passCtrl,
-                        obscureText: true,
-                        onSubmitted: (_) => accedi(),
-                        decoration: const InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: Icon(Icons.lock_outline),
-                          border: OutlineInputBorder(),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: passCtrl,
+                          obscureText: true,
+                          autofillHints: const [AutofillHints.password],
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => accedi(),
+                          decoration: const InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: Icon(Icons.lock_outline),
+                            border: OutlineInputBorder(),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 24),
-                      loading
-                          ? const Center(child: CircularProgressIndicator())
-                          : FilledButton(
-                              onPressed: accedi,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF128C7E),
-                                padding: const EdgeInsets.all(16),
+                        const SizedBox(height: 24),
+                        loading
+                            ? const Center(child: CircularProgressIndicator())
+                            : FilledButton(
+                                onPressed: accedi,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF128C7E),
+                                  padding: const EdgeInsets.all(16),
+                                ),
+                                child: const Text('ENTRA NEL PORTALE'),
                               ),
-                              child: const Text('ENTRA NEL PORTALE'),
-                            ),
-                    }),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        }),
+        ],
       ),
     );
   }
