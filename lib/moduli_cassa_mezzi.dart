@@ -31,7 +31,13 @@ class ModuloAutomezzoPageState extends State<ModuloAutomezzoPage> {
   String funzionalitaGps = 'Funzionante';
   String dr31Presente = 'Sì';
 
-  final List<Uint8List> fotoBytes = [];
+    final Map<String, Uint8List?> fotoLati = {
+    'Anteriore': null,
+    'Posteriore': null,
+    'Lato Destro': null,
+    'Lato Sinistro': null,
+  };
+
   final firmaDriverCtrl = SignatureController(penStrokeWidth: 3, penColor: Colors.black);
 
   List<Map<String, dynamic>> domandeExtra = [];
@@ -94,13 +100,14 @@ class ModuloAutomezzoPageState extends State<ModuloAutomezzoPage> {
     );
   }
 
-  Future<void> scattaFoto() async {
+    Future<void> scattaFotoLato(String lato) async {
     final img = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 70);
     if (img != null) {
       final bytes = await img.readAsBytes();
-      setState(() => fotoBytes.add(bytes));
+      setState(() => fotoLati[lato] = bytes);
     }
   }
+
   Future<void> salva() async {
     if (targaCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -116,12 +123,19 @@ class ModuloAutomezzoPageState extends State<ModuloAutomezzoPage> {
       final ts = DateTime.now().millisecondsSinceEpoch;
       final targaSlug = targaCtrl.text.trim().toUpperCase().replaceAll(' ', '');
 
-      final List<String> urlsFoto = [];
-      for (int i = 0; i < fotoBytes.length; i++) {
-        final path = 'automezzi/mezzo_${targaSlug}_${ts}_$i.jpg';
-        await storage.uploadBinary(path, fotoBytes[i]);
-        urlsFoto.add(storage.getPublicUrl(path));
+            final List<String> urlsFoto = [];
+      for (final entry in fotoLati.entries) {
+        if (entry.value != null) {
+          final latoSlug = entry.key.toLowerCase().replaceAll(' ', '_');
+          final path = 'automezzi/mezzo_${targaSlug}_${latoSlug}_$ts.jpg';
+          await storage.uploadBinary(path, entry.value!);
+          urlsFoto.add(storage.getPublicUrl(path));
+        }
       }
+      final now = DateTime.now();
+      final dataItaliana =
+          '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year} ${now.hour.toString().padLeft(2, '0')}.${now.minute.toString().padLeft(2, '0')}.${now.second.toString().padLeft(2, '0')}';
+
 
       String firmaDriverUrl = '';
       if (firmaDriverCtrl.isNotEmpty) {
@@ -257,11 +271,25 @@ class ModuloAutomezzoPageState extends State<ModuloAutomezzoPage> {
                   const InputDecoration(labelText: 'Note Generali', border: OutlineInputBorder()),
             ),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: scattaFoto,
-              icon: const Icon(Icons.camera_alt),
-              label: Text('SCATTA FOTO MEZZO / DANNI (${fotoBytes.length} allegate)'),
-            ),
+                        const Text('FOTO DEI 4 LATI DEL MEZZO:',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+            const SizedBox(height: 6),
+            ...fotoLati.keys.map((lato) {
+              final scattata = fotoLati[lato] != null;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: OutlinedButton.icon(
+                  onPressed: () => scattaFotoLato(lato),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: scattata ? Colors.green.shade800 : null,
+                    side: BorderSide(color: scattata ? Colors.green : Colors.grey),
+                  ),
+                  icon: Icon(scattata ? Icons.check_circle : Icons.camera_alt),
+                  label: Text(scattata ? '$lato (Foto Acquisita ✓)' : 'Scatta Foto: $lato'),
+                ),
+              );
+            }),
+
             const SizedBox(height: 16),
             const Text('FIRMA DEL DRIVER:', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
@@ -532,8 +560,11 @@ class ModuloFondoCassaPageState extends State<ModuloFondoCassaPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Totale Contante Contato:',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
+                                                const Expanded(
+                          child: Text('Totale Contante Contato:',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+
                         Text('€ ${contanteContato.toStringAsFixed(2)}',
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                       ],
