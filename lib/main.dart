@@ -7,10 +7,11 @@ import 'web/web_login_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(
-    url: 'https://supabase.co',
+    await Supabase.initialize(
+    url: 'https://xuykbpjsvlcidqfoymuy.supabase.co',
     anonKey: 'sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD',
   );
+
   runApp(const QAgentApp());
 }
 

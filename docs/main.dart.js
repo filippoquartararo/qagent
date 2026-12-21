@@ -29740,7 +29740,7 @@ var $async$aKd=A.F(function(a,b){if(a===1)return A.B(b,r)
 for(;;)switch(s){case 0:if($.a1==null)A.aMZ()
 $.a1.toString
 s=2
-return A.o(A.atG("sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD","https://supabase.co"),$async$aKd)
+return A.o(A.atG("sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD","https://xuykbpjsvlcidqfoymuy.supabase.co"),$async$aKd)
 case 2:if($.a1==null)A.aMZ()
 q=$.a1
 q.toString
