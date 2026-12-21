@@ -11,16 +11,16 @@ class GestionePermessiPage extends StatefulWidget {
 class GestionePermessiPageState extends State<GestionePermessiPage> {
   List<Map<String, dynamic>> utenti = [];
   List<Map<String, dynamic>> mansioni = [];
+  List<Map<String, dynamic>> comparti = [];
   bool loading = true;
-  String filtroAccesso = 'tutti'; // tutti, web, app, driver
+  String filtroAccesso = 'tutti'; // tutti, web, app
+  String testoRicerca = '';
 
   final Map<String, String> sezioniWeb = {
     'perm_dashboard': 'Dashboard & Grafici',
     'perm_parco_mezzi': 'Parco Automezzi & Flotta',
-    'perm_automezzi': 'Controllo Automezzi (Verbali)',
-    'perm_controlli_locali': 'Controlli Esercenti & AWP',
-    'perm_soddisfazione': 'Interviste DR 15',
-    'perm_fondo_cassa': 'Verifica Fondo Cassa',
+    'perm_automezzi': 'Verbali Controllo Automezzi',
+    'perm_controlli': 'Controlli (Esercenti, AWP, DR 15, Fondo Cassa, NC)',
     'perm_ricambi': 'Magazzino & Ricambi',
     'perm_guasti': 'Segnalazioni Guasti',
     'perm_documenti': 'Contratti & Documenti',
@@ -44,10 +44,12 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
       final db = Supabase.instance.client;
       final resUtenti = await db.from('utenti_autorizzazioni').select().order('nome_completo');
       final resMansioni = await db.from('mansioni_aziendali').select().order('nome');
+      final resComparti = await db.from('comparti').select().order('nome');
       if (!mounted) return;
       setState(() {
         utenti = List<Map<String, dynamic>>.from(resUtenti);
         mansioni = List<Map<String, dynamic>>.from(resMansioni);
+        comparti = List<Map<String, dynamic>>.from(resComparti);
         loading = false;
       });
     } catch (e) {
@@ -109,18 +111,25 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
       caricaDati();
     }
   }
-  Future<void> gestisciMansioniDialog() async {
+  Future<void> gestisciAnagraficaSempliceDialog({
+    required String titolo,
+    required String tabella,
+    required String colonnaUtenti,
+    required String labelNuovo,
+    required List<Map<String, dynamic>> listaLocale,
+    required IconData icona,
+  }) async {
     final nuovaCtrl = TextEditingController();
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.work, color: Color(0xFF075E54)),
-                SizedBox(width: 8),
-                Text('Gestione Mansioni Aziendali'),
+                Icon(icona, color: const Color(0xFF075E54)),
+                const SizedBox(width: 8),
+                Text(titolo),
               ],
             ),
             content: SizedBox(
@@ -134,9 +143,9 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
                         child: TextField(
                           controller: nuovaCtrl,
                           textCapitalization: TextCapitalization.characters,
-                          decoration: const InputDecoration(
-                            labelText: 'Nuova Mansione (es. LOGISTICA)',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: labelNuovo,
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                         ),
@@ -149,17 +158,17 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
                           if (nome.isEmpty) return;
                           try {
                             final res = await Supabase.instance.client
-                                .from('mansioni_aziendali')
+                                .from(tabella)
                                 .insert({'nome': nome})
                                 .select()
                                 .single();
                             nuovaCtrl.clear();
-                            setDialogState(() => mansioni.add(res));
+                            setDialogState(() => listaLocale.add(res));
                             setState(() {});
                           } catch (e) {
                             if (!mounted) return;
                             ScaffoldMessenger.of(this.context).showSnackBar(
-                              SnackBar(content: Text('Mansione già esistente o errore: $e')),
+                              SnackBar(content: Text('Voce già esistente o errore: $e')),
                             );
                           }
                         },
@@ -172,12 +181,12 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
                   const Divider(),
                   Expanded(
                     child: ListView.builder(
-                      itemCount: mansioni.length,
+                      itemCount: listaLocale.length,
                       itemBuilder: (_, i) {
-                        final m = mansioni[i];
+                        final item = listaLocale[i];
                         return ListTile(
                           dense: true,
-                          title: Text(m['nome'] ?? '', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          title: Text(item['nome'] ?? '', style: const TextStyle(fontWeight: FontWeight.w600)),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -185,11 +194,11 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
                                 tooltip: 'Rinomina',
                                 icon: const Icon(Icons.edit, size: 18, color: Colors.teal),
                                 onPressed: () async {
-                                  final editCtrl = TextEditingController(text: m['nome']);
+                                  final editCtrl = TextEditingController(text: item['nome']);
                                   final ok = await showDialog<bool>(
                                     context: ctx,
                                     builder: (c2) => AlertDialog(
-                                      title: const Text('Rinomina Mansione'),
+                                      title: const Text('Rinomina'),
                                       content: TextField(controller: editCtrl, autofocus: true),
                                       actions: [
                                         TextButton(onPressed: () => Navigator.pop(c2, false), child: const Text('ANNULLA')),
@@ -198,14 +207,14 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
                                     ),
                                   );
                                   final nuovoNome = editCtrl.text.trim().toUpperCase();
-                                  if (ok == true && nuovoNome.isNotEmpty && nuovoNome != m['nome']) {
+                                  if (ok == true && nuovoNome.isNotEmpty && nuovoNome != item['nome']) {
                                     await Supabase.instance.client
-                                        .from('mansioni_aziendali')
-                                        .update({'nome': nuovoNome}).eq('id', m['id']);
+                                        .from(tabella)
+                                        .update({'nome': nuovoNome}).eq('id', item['id']);
                                     await Supabase.instance.client
                                         .from('utenti_autorizzazioni')
-                                        .update({'mansione': nuovoNome}).eq('mansione', m['nome']);
-                                    setDialogState(() => m['nome'] = nuovoNome);
+                                        .update({colonnaUtenti: nuovoNome}).eq(colonnaUtenti, item['nome']);
+                                    setDialogState(() => item['nome'] = nuovoNome);
                                     caricaDati();
                                   }
                                 },
@@ -215,10 +224,10 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
                                 icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
                                 onPressed: () async {
                                   await Supabase.instance.client
-                                      .from('mansioni_aziendali')
+                                      .from(tabella)
                                       .delete()
-                                      .eq('id', m['id']);
-                                  setDialogState(() => mansioni.removeAt(i));
+                                      .eq('id', item['id']);
+                                  setDialogState(() => listaLocale.removeAt(i));
                                   setState(() {});
                                 },
                               ),
@@ -319,9 +328,10 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
                             'email': email,
                             'password': pass,
                             'datiUtente': {
-                              'id': utente['id'],
-                              'nome_completo': utente['nome_completo'],
-                              'mansione': utente['mansione'],
+'id': utente['id'],
+'nome_completo': utente['nome_completo'],
+'mansione': utente['mansione'],
+'comparto': utente['comparto'],
 'telefono': utente['telefono'],
 'email_aziendale': email,
 'is_super_admin': utente['is_super_admin'] == true,
@@ -441,393 +451,471 @@ SnackBar(content: Text('Errore eliminazione: $e'), backgroundColor: Colors.red),
 );
 }
 }
-  void aggiungiCollegaDialog() {
+  Future<void> nuovoUtenteDialog() async {
     final nomeCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     final telCtrl = TextEditingController();
-    final listaNomiMansioni = mansioni.map((m) => m['nome'].toString()).toList();
-    String mansioneSelezionata =
-        listaNomiMansioni.contains('ESATTORE') ? 'ESATTORE' : (listaNomiMansioni.isNotEmpty ? listaNomiMansioni.first : '');
-    bool accessoWeb = false;
+    String? mansioneScelta = mansioni.isNotEmpty ? mansioni.first['nome'] : null;
+    String? compartoScelto = comparti.isNotEmpty ? comparti.first['nome'] : null;
+    bool accessoWeb = true;
     bool accessoApp = false;
-    bool isDriver = false;
     bool isSuperAdmin = false;
-    bool nascondiPassword = true;
-    bool salvataggioInCorso = false;
+    bool nascondiPass = true;
+    bool salvataggio = false;
 
-    showDialog(
+    await showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final richiedeCredenziali = accessoWeb || accessoApp;
-          return AlertDialog(
-            title: const Row(
-              children: [
-                Icon(Icons.person_add, color: Color(0xFF075E54)),
-                SizedBox(width: 10),
-                Text('Nuovo Collaboratore / Utente'),
-              ],
-            ),
-            content: SizedBox(
-              width: 460,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nomeCtrl,
-                      enabled: !salvataggioInCorso,
-                      decoration: const InputDecoration(
-                        labelText: 'Nome e Cognome *',
-                        prefixIcon: Icon(Icons.badge_outlined),
-                        border: OutlineInputBorder(),
-                      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.person_add, color: Color(0xFF075E54)),
+              SizedBox(width: 8),
+              Text('Nuovo Collaboratore'),
+            ],
+          ),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nomeCtrl,
+                    enabled: !salvataggio,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Nome e Cognome *',
+                      prefixIcon: Icon(Icons.person_outline),
+                      border: OutlineInputBorder(),
                     ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: mansioneSelezionata.isEmpty ? null : mansioneSelezionata,
-                      decoration: const InputDecoration(
-                        labelText: 'Mansione Aziendale *',
-                        prefixIcon: Icon(Icons.work_outline),
-                        border: OutlineInputBorder(),
-                      ),
-                      items: listaNomiMansioni
-                          .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-                          .toList(),
-                      onChanged: salvataggioInCorso
-                          ? null
-                          : (val) => setDialogState(() => mansioneSelezionata = val ?? ''),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: mansioneScelta,
+                    decoration: const InputDecoration(
+                      labelText: 'Mansione',
+                      prefixIcon: Icon(Icons.work_outline),
+                      border: OutlineInputBorder(),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: telCtrl,
-                      enabled: !salvataggioInCorso,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Recapito Telefonico / Cellulare',
-                        prefixIcon: Icon(Icons.phone_outlined),
-                        border: OutlineInputBorder(),
-                      ),
+                    items: mansioni
+                        .map((m) => DropdownMenuItem<String>(
+                              value: m['nome'],
+                              child: Text(m['nome']),
+                            ))
+                        .toList(),
+                    onChanged: salvataggio ? null : (v) => setDialogState(() => mansioneScelta = v),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: compartoScelto,
+                    decoration: const InputDecoration(
+                      labelText: 'Comparto Aziendale',
+                      prefixIcon: Icon(Icons.business_center_outlined),
+                      border: OutlineInputBorder(),
                     ),
-                    const SizedBox(height: 12),
+                    items: comparti
+                        .map((c) => DropdownMenuItem<String>(
+                              value: c['nome'],
+                              child: Text(c['nome']),
+                            ))
+                        .toList(),
+                    onChanged: salvataggio ? null : (v) => setDialogState(() => compartoScelto = v),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: telCtrl,
+                    enabled: !salvataggio,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Recapito Telefonico',
+                      prefixIcon: Icon(Icons.phone_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Abilita Accesso Portale Web'),
+                    value: accessoWeb,
+                    activeColor: const Color(0xFF075E54),
+                    onChanged: salvataggio ? null : (v) => setDialogState(() => accessoWeb = v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Abilita Accesso App Mobile'),
+                    value: accessoApp,
+                    activeColor: const Color(0xFF075E54),
+                    onChanged: salvataggio ? null : (v) => setDialogState(() => accessoApp = v),
+                  ),
+                  if (accessoWeb || accessoApp) ...[
                     const Divider(),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Abilita accesso al Portale Web', style: TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Accesso da computer alle sezioni gestionali'),
-                      value: accessoWeb,
-                      activeTrackColor: const Color(0xFF128C7E),
-                      onChanged: salvataggioInCorso ? null : (val) => setDialogState(() => accessoWeb = val),
+                    TextField(
+                      controller: emailCtrl,
+                      enabled: !salvataggio,
+                      decoration: const InputDecoration(
+                        labelText: 'Email Aziendale *',
+                        prefixIcon: Icon(Icons.email_outlined),
+                        border: OutlineInputBorder(),
+                      ),
                     ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Abilita accesso App Mobile', style: TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Accesso da smartphone (stesse credenziali del Web)'),
-                      value: accessoApp,
-                      activeTrackColor: const Color(0xFF128C7E),
-                      onChanged: salvataggioInCorso ? null : (val) => setDialogState(() => accessoApp = val),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Driver (Assegnatario Automezzo)', style: TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Attiva solo se ha un veicolo aziendale assegnato'),
-                      value: isDriver,
-                      activeTrackColor: Colors.indigo,
-                      onChanged: salvataggioInCorso ? null : (val) => setDialogState(() => isDriver = val),
-                    ),
-                    if (richiedeCredenziali) ...[
-                      const Divider(),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: emailCtrl,
-                        enabled: !salvataggioInCorso,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email Aziendale (Accesso Unico Web/App) *',
-                          prefixIcon: Icon(Icons.email_outlined),
-                          border: OutlineInputBorder(),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: passCtrl,
+                      enabled: !salvataggio,
+                      obscureText: nascondiPass,
+                      decoration: InputDecoration(
+                        labelText: 'Password Unica (min. 6 caratteri) *',
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: Icon(nascondiPass ? Icons.visibility : Icons.visibility_off),
+                          onPressed: () => setDialogState(() => nascondiPass = !nascondiPass),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: passCtrl,
-                        enabled: !salvataggioInCorso,
-                        obscureText: nascondiPassword,
-                        decoration: InputDecoration(
-                          labelText: 'Password Unica (min. 6 caratteri) *',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            icon: Icon(nascondiPassword ? Icons.visibility : Icons.visibility_off),
-                            onPressed: () => setDialogState(() => nascondiPassword = !nascondiPassword),
-                          ),
-                        ),
+                    ),
+                    if (accessoWeb)
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Super Admin Web'),
+                        value: isSuperAdmin,
+                        activeColor: Colors.red,
+                        onChanged: salvataggio ? null : (v) => setDialogState(() => isSuperAdmin = v),
                       ),
-                      if (accessoWeb) ...[
-                        const SizedBox(height: 8),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Qualifica Super Admin Web', style: TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: const Text('Accesso totale a tutte le sezioni del portale'),
-                          value: isSuperAdmin,
-                          activeTrackColor: const Color(0xFF128C7E),
-                          onChanged: salvataggioInCorso ? null : (val) => setDialogState(() => isSuperAdmin = val),
-                        ),
-                      ],
-                    ],
                   ],
-                ),
+                ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: salvataggioInCorso ? null : () => Navigator.pop(dialogCtx),
-                child: const Text('ANNULLA'),
-              ),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075E54)),
-                onPressed: salvataggioInCorso
-                    ? null
-                    : () async {
-                        final nome = nomeCtrl.text.trim().toUpperCase();
-                        final email = emailCtrl.text.trim().toLowerCase();
-                        final password = passCtrl.text.trim();
-                        final telefono = telCtrl.text.trim();
-
-                        if (nome.isEmpty) {
-                          ScaffoldMessenger.of(this.context).showSnackBar(
-                            const SnackBar(content: Text('Inserisci Nome e Cognome.'), backgroundColor: Colors.orange),
-                          );
-                          return;
-                        }
-                        if (richiedeCredenziali && (!email.contains('@') || password.length < 6)) {
-                          ScaffoldMessenger.of(this.context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Inserisci Email valida e Password di almeno 6 caratteri.'),
-                              backgroundColor: Colors.orange,
-                            ),
-                          );
-                          return;
-                        }
-
-                        setDialogState(() => salvataggioInCorso = true);
-                        try {
-                          if (richiedeCredenziali) {
-                            final response = await Supabase.instance.client.functions.invoke(
-                              'crea-utente-web',
-                              body: {
-                                'email': email,
-                                'password': password,
-                                'datiUtente': {
-                                  'nome_completo': nome,
-                                  'mansione': mansioneSelezionata,
-                                  'telefono': telefono,
-                                  'email_aziendale': email,
-                                  'is_super_admin': accessoWeb ? isSuperAdmin : false,
-                                },
+          ),
+          actions: [
+            TextButton(
+              onPressed: salvataggio ? null : () => Navigator.pop(ctx),
+              child: const Text('ANNULLA'),
+            ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075E54)),
+              onPressed: salvataggio
+                  ? null
+                  : () async {
+                      final nome = nomeCtrl.text.trim();
+                      final email = emailCtrl.text.trim().toLowerCase();
+                      final pass = passCtrl.text.trim();
+                      if (nome.isEmpty) return;
+                      if ((accessoWeb || accessoApp) && (!email.contains('@') || pass.length < 6)) {
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Inserisci Email valida e Password di almeno 6 caratteri.'),
+                            backgroundColor: Colors.orange,
+                          ),
+                        );
+                        return;
+                      }
+                      setDialogState(() => salvataggio = true);
+                      try {
+                        if (accessoWeb || accessoApp) {
+                          final res = await Supabase.instance.client.functions.invoke(
+                            'crea-utente-web',
+                            body: {
+                              'email': email,
+                              'password': pass,
+                              'datiUtente': {
+                                'nome_completo': nome,
+                                'mansione': mansioneScelta,
+                                'comparto': compartoScelto,
+                                'telefono': telCtrl.text.trim(),
+                                'email_aziendale': email,
+                                'is_super_admin': accessoWeb ? isSuperAdmin : false,
                               },
-                            );
-                            final data = response.data;
-                            if (response.status != 200 || (data is Map && data['error'] != null)) {
-                              throw Exception(data is Map ? data['error'] : 'Errore ${response.status}');
-                            }
-                            await Supabase.instance.client.from('utenti_autorizzazioni').update({
-                              'accesso_web': accessoWeb,
-'accesso_app': accessoApp,
-'is_driver': isDriver,
-'email_aziendale': email,
-}).eq('email', email);
-} else {
-final cognome = nome.split(' ').last;
-await Supabase.instance.client.from('utenti_autorizzazioni').insert({
-'nome_completo': nome,
-'username': cognome,
-'ruolo_app': mansioneSelezionata,
-'mansione': mansioneSelezionata,
-'telefono': telefono,
-'accesso_web': false,
-'accesso_app': false,
-'is_driver': isDriver,
-'attivo': true,
-});
-}
-if (!mounted) return;
-Navigator.pop(dialogCtx);
-ScaffoldMessenger.of(this.context).showSnackBar(
-SnackBar(
-content: Text('Collaboratore $nome salvato con successo!'),
-backgroundColor: Colors.green,
-),
-);
-caricaDati();
-} catch (e) {
-setDialogState(() => salvataggioInCorso = false);
-if (!mounted) return;
-ScaffoldMessenger.of(this.context).showSnackBar(
-SnackBar(
-content: Text('Errore: ${e.toString().replaceAll('Exception: ', '')}'),
-backgroundColor: Colors.red,
-),
+                            },
+                          );
+                          final data = res.data;
+                          if (res.status != 200 || (data is Map && data['error'] != null)) {
+                            throw Exception(data is Map ? data['error'] : 'Errore ${res.status}');
+                          }
+                          await Supabase.instance.client.from('utenti_autorizzazioni').update({
+                            'accesso_web': accessoWeb,
+                            'accesso_app': accessoApp,
+                            'comparto': compartoScelto,
+                          }).eq('email', email);
+                        } else {
+                          await Supabase.instance.client.from('utenti_autorizzazioni').insert({
+                            'nome_completo': nome,
+                            'mansione': mansioneScelta,
+                            'comparto': compartoScelto,
+                            'telefono': telCtrl.text.trim(),
+                            'accesso_web': false,
+                            'accesso_app': false,
+                          });
+                        }
+
+                        if (!mounted) return;
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          SnackBar(
+                            content: Text('Collaboratore $nome creato!'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                        caricaDati();
+                      } catch (e) {
+                        setDialogState(() => salvataggio = false);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+SnackBar(content: Text('Errore: $e'), backgroundColor: Colors.red),
 );
 }
 },
-icon: salvataggioInCorso
-? const SizedBox(
-width: 16,
-height: 16,
-child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-)
-: const Icon(Icons.check),
-label: Text(salvataggioInCorso ? 'SALVATAGGIO...' : 'SALVA'),
+icon: const Icon(Icons.save),
+label: Text(salvataggio ? 'SALVATAGGIO...' : 'CREA'),
 ),
 ],
-);
-},
+),
 ),
 );
+}
+List<Map<String, dynamic>> get utentiFiltrati {
+return utenti.where((u) {
+if (filtroAccesso == 'web' && u['accesso_web'] != true) return false;
+if (filtroAccesso == 'app' && u['accesso_app'] != true) return false;
+if (testoRicerca.trim().isNotEmpty) {
+final q = testoRicerca.toLowerCase();
+final nome = (u['nome_completo'] ?? '').toString().toLowerCase();
+final mansione = (u['mansione'] ?? '').toString().toLowerCase();
+final comparto = (u['comparto'] ?? '').toString().toLowerCase();
+final email = (u['email'] ?? '').toString().toLowerCase();
+if (!nome.contains(q) && !mansione.contains(q) && !comparto.contains(q) && !email.contains(q)) {
+return false;
+}
+}
+return true;
+}).toList();
 }
 @override
 Widget build(BuildContext context) {
 if (loading) return const Center(child: CircularProgressIndicator());
-final listaNomiMansioni = mansioni.map((m) => m['nome'].toString()).toList();
-final listaVisibile = utenti.where((u) {
-if (filtroAccesso == 'web') return u['accesso_web'] == true;
-if (filtroAccesso == 'app') return u['accesso_app'] == true;
-if (filtroAccesso == 'driver') return u['is_driver'] == true;
-return true;
-}).toList();
+final listaVisibile = utentiFiltrati;
+final nomiMansioni = mansioni.map((m) => m['nome'].toString()).toList();
+final nomiComparti = comparti.map((c) => c['nome'].toString()).toList();
 return Padding(
 padding: const EdgeInsets.all(20),
 child: Column(
-crossAxisAlignment: CrossAxisAlignment.start,
+crossAxisAlignment: CrossAxisAlignment.stretch,
 children: [
 Wrap(
-spacing: 10,
-runSpacing: 10,
+spacing: 12,
+runSpacing: 12,
+alignment: WrapAlignment.spaceBetween,
 crossAxisAlignment: WrapCrossAlignment.center,
 children: [
 const Text(
-'Gestione Collaboratori, Mansioni & Permessi',
+'Gestione Utenti & Permessi',
 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
 ),
-const SizedBox(width: 16),
-              ChoiceChip(
-                label: Text('Tutti (${utenti.length})'),
-                selected: filtroAccesso == 'tutti',
-                onSelected: (_) => setState(() => filtroAccesso = 'tutti'),
-              ),
-              ChoiceChip(
-                label: const Text('Utenti Web'),
-                selected: filtroAccesso == 'web',
-                onSelected: (_) => setState(() => filtroAccesso = 'web'),
-              ),
-              ChoiceChip(
-                label: const Text('Utenti App'),
-                selected: filtroAccesso == 'app',
-                onSelected: (_) => setState(() => filtroAccesso = 'app'),
-              ),
-              ChoiceChip(
-                label: const Text('Driver'),
-                selected: filtroAccesso == 'driver',
-                onSelected: (_) => setState(() => filtroAccesso = 'driver'),
-              ),
-
+Wrap(
+spacing: 8,
+runSpacing: 8,
+children: [
 OutlinedButton.icon(
-onPressed: gestisciMansioniDialog,
+onPressed: () => gestisciAnagraficaSempliceDialog(
+titolo: 'Gestione Mansioni',
+tabella: 'mansioni_aziendali',
+colonnaUtenti: 'mansione',
+labelNuovo: 'Nuova Mansione',
+listaLocale: mansioni,
+icona: Icons.work,
+),
 icon: const Icon(Icons.work_outline),
 label: const Text('GESTISCI MANSIONI'),
 ),
+OutlinedButton.icon(
+onPressed: () => gestisciAnagraficaSempliceDialog(
+titolo: 'Gestione Comparti',
+tabella: 'comparti',
+colonnaUtenti: 'comparto',
+labelNuovo: 'Nuovo Comparto',
+listaLocale: comparti,
+icona: Icons.business_center,
+),
+icon: const Icon(Icons.business_center_outlined),
+label: const Text('GESTISCI COMPARTI'),
+),
 FilledButton.icon(
 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075E54)),
-onPressed: aggiungiCollegaDialog,
+onPressed: nuovoUtenteDialog,
 icon: const Icon(Icons.person_add),
 label: const Text('NUOVO COLLABORATORE'),
 ),
 ],
 ),
+],
+),
 const SizedBox(height: 14),
+Row(
+children: [
+Expanded(
+child: TextField(
+decoration: const InputDecoration(
+hintText: 'Cerca collaboratore per nome, mansione, comparto o email...',
+prefixIcon: Icon(Icons.search),
+border: OutlineInputBorder(),
+isDense: true,
+),
+onChanged: (v) => setState(() => testoRicerca = v),
+),
+),
+const SizedBox(width: 12),
+ChoiceChip(
+label: Text('Tutti (${utenti.length})'),
+selected: filtroAccesso == 'tutti',
+onSelected: (_) => setState(() => filtroAccesso = 'tutti'),
+),
+const SizedBox(width: 8),
+ChoiceChip(
+label: const Text('Utenti Web'),
+selected: filtroAccesso == 'web',
+onSelected: (_) => setState(() => filtroAccesso = 'web'),
+),
+const SizedBox(width: 8),
+ChoiceChip(
+label: const Text('Utenti App'),
+selected: filtroAccesso == 'app',
+onSelected: (_) => setState(() => filtroAccesso = 'app'),
+),
+],
+),
+const SizedBox(height: 16),
 Expanded(
 child: ListView.builder(
 itemCount: listaVisibile.length,
 itemBuilder: (_, i) {
 final u = listaVisibile[i];
-final bool superAdmin = u['is_super_admin'] == true;
+final bool haAccessoWeb = u['accesso_web'] == true;
+final bool haAccessoApp = u['accesso_app'] == true;
 final bool haCredenziali = (u['email'] ?? '').toString().trim().isNotEmpty;
-final bool accessoWeb = u['accesso_web'] == true;
-final bool accessoApp = u['accesso_app'] == true;
-final bool isDriver = u['is_driver'] == true;
-final String mansioneAttuale = (u['mansione'] ?? '').toString().trim();
-final String telAttuale = (u['telefono'] ?? '').toString().trim();
-final List tagRuoli = [
-if (accessoWeb) 'WEB',
-if (accessoApp) 'APP',
-if (isDriver) 'DRIVER',
-];
-final String etichettaRuolo =
-tagRuoli.isEmpty ? 'Solo Anagrafica' : tagRuoli.join(' • ');
+final bool isSuperAdmin = u['is_super_admin'] == true;
+final String mansioneCorr = (u['mansione'] ?? '').toString();
+final String compartoCorr = (u['comparto'] ?? '').toString();
 return Card(
-key: ValueKey(u['id']),
-margin: const EdgeInsets.only(bottom: 12),
+margin: const EdgeInsets.only(bottom: 10),
 child: ExpansionTile(
-key: PageStorageKey(u['id']),
-leading: Icon(
-superAdmin ? Icons.admin_panel_settings : Icons.person,
-color: superAdmin ? const Color(0xFF075E54) : Colors.indigo,
+leading: CircleAvatar(
+backgroundColor: isSuperAdmin
+? Colors.red.shade100
+: (haAccessoWeb || haAccessoApp)
+? Colors.teal.shade100
+: Colors.grey.shade200,
+child: Icon(
+isSuperAdmin ? Icons.security : Icons.person,
+color: isSuperAdmin
+? Colors.red
+: (haAccessoWeb || haAccessoApp)
+? const Color(0xFF075E54)
+: Colors.grey.shade700,
 ),
-title: Text(
-'${u['nome_completo'] ?? 'Senza Nome'} • $etichettaRuolo${haCredenziali ? ' (${u['email']})' : ''}',
+),
+title: Row(
+children: [
+Expanded(
+child: Text(
+u['nome_completo'] ?? 'Senza nome',
 style: const TextStyle(fontWeight: FontWeight.bold),
 ),
+),
+if (compartoCorr.isNotEmpty)
+Padding(
+padding: const EdgeInsets.only(right: 6),
+child: Chip(
+label: Text(compartoCorr, style: const TextStyle(fontSize: 11)),
+backgroundColor: Colors.indigo.shade50,
+visualDensity: VisualDensity.compact,
+),
+),
+if (haAccessoWeb)
+Padding(
+padding: const EdgeInsets.only(right: 6),
+child: Chip(
+label: const Text('WEB', style: TextStyle(fontSize: 11, color: Colors.white)),
+backgroundColor: const Color(0xFF075E54),
+visualDensity: VisualDensity.compact,
+),
+),
+if (haAccessoApp)
+Chip(
+label: const Text('APP', style: TextStyle(fontSize: 11, color: Colors.white)),
+backgroundColor: Colors.blue.shade700,
+visualDensity: VisualDensity.compact,
+),
+],
+),
 subtitle: Text(
-'Mansione: ${mansioneAttuale.isEmpty ? 'Non impostata' : mansioneAttuale} • Tel: ${telAttuale.isEmpty ? '-' : telAttuale}',
+'${mansioneCorr.isEmpty ? 'Nessuna mansione' : mansioneCorr} • ${haCredenziali ? u['email'] : 'Nessun accesso attivo'} • Tel: ${u['telefono'] ?? '-'}',
+style: const TextStyle(fontSize: 12),
 ),
 children: [
 Padding(
-padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-child: Wrap(
-spacing: 24,
-runSpacing: 8,
+padding: const EdgeInsets.all(16),
+child: Column(
+crossAxisAlignment: CrossAxisAlignment.start,
+children: [
+Wrap(
+spacing: 16,
+runSpacing: 12,
 crossAxisAlignment: WrapCrossAlignment.center,
 children: [
-Row(
-mainAxisSize: MainAxisSize.min,
-children: [
-const Text('Mansione:', style: TextStyle(fontWeight: FontWeight.bold)),
-const SizedBox(width: 12),
-DropdownButton(
-value: listaNomiMansioni.contains(mansioneAttuale) ? mansioneAttuale : null,
-hint: Text(mansioneAttuale.isEmpty ? 'Seleziona mansione' : mansioneAttuale),
-items: listaNomiMansioni
+SizedBox(
+width: 240,
+child: DropdownButtonFormField(
+value: nomiMansioni.contains(mansioneCorr) ? mansioneCorr : null,
+decoration: const InputDecoration(
+labelText: 'Mansione',
+border: OutlineInputBorder(),
+isDense: true,
+),
+items: nomiMansioni
 .map((m) => DropdownMenuItem(value: m, child: Text(m)))
 .toList(),
-onChanged: (val) => aggiornaPermesso(u['id'], 'mansione', val),
+onChanged: (v) => aggiornaPermesso(u['id'], 'mansione', v),
 ),
-],
 ),
-Row(
-mainAxisSize: MainAxisSize.min,
-children: [
-const Text('Telefono:', style: TextStyle(fontWeight: FontWeight.bold)),
-const SizedBox(width: 8),
-Text(telAttuale.isEmpty ? 'Nessuno' : telAttuale),
-IconButton(
-tooltip: 'Modifica telefono',
-icon: const Icon(Icons.edit, size: 18, color: Colors.teal),
+SizedBox(
+width: 240,
+child: DropdownButtonFormField(
+value: nomiComparti.contains(compartoCorr) ? compartoCorr : null,
+decoration: const InputDecoration(
+labelText: 'Comparto Aziendale',
+border: OutlineInputBorder(),
+isDense: true,
+),
+items: nomiComparti
+.map((c) => DropdownMenuItem(value: c, child: Text(c)))
+.toList(),
+onChanged: (v) => aggiornaPermesso(u['id'], 'comparto', v),
+),
+),
+OutlinedButton.icon(
 onPressed: () => modificaTelefonoDialog(u),
+icon: const Icon(Icons.phone, size: 18),
+label: Text('Tel: ${u['telefono'] ?? 'Aggiungi'}'),
+),
+OutlinedButton.icon(
+style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+onPressed: () => confermaEliminaUtente(u),
+icon: const Icon(Icons.delete_outline, size: 18),
+label: const Text('Elimina'),
 ),
 ],
 ),
-],
-),
-),
-const Divider(height: 1),
-SwitchListTile(
-title: const Text('Abilita Accesso Portale Web', style: TextStyle(fontWeight: FontWeight.w600)),
-subtitle: const Text('Consente il login sul portale desktop con Email e Password'),
-value: accessoWeb,
-activeTrackColor: const Color(0xFF128C7E),
+const Divider(height: 24),
+Row(
+children: [
+Expanded(
+child: SwitchListTile(
+title: const Text('Accesso Portale Web'),
+subtitle: const Text('Abilita login da PC'),
+value: haAccessoWeb,
+activeColor: const Color(0xFF075E54),
 onChanged: (val) {
 if (val && !haCredenziali) {
 attivaCredenzialiUtenteDialog(u, 'accesso_web');
@@ -836,11 +924,13 @@ aggiornaPermesso(u['id'], 'accesso_web', val);
 }
 },
 ),
-SwitchListTile(
-title: const Text('Abilita Accesso App Mobile', style: TextStyle(fontWeight: FontWeight.w600)),
-subtitle: const Text('Consente il login su smartphone con le stesse credenziali del Web'),
-value: accessoApp,
-activeTrackColor: const Color(0xFF128C7E),
+),
+Expanded(
+child: SwitchListTile(
+title: const Text('Accesso App Mobile'),
+subtitle: const Text('Abilita login da Smartphone'),
+value: haAccessoApp,
+activeColor: Colors.blue.shade700,
 onChanged: (val) {
 if (val && !haCredenziali) {
 attivaCredenzialiUtenteDialog(u, 'accesso_app');
@@ -849,105 +939,79 @@ aggiornaPermesso(u['id'], 'accesso_app', val);
 }
 },
 ),
-SwitchListTile(
-title: const Text('Driver (Assegnatario Automezzo)', style: TextStyle(fontWeight: FontWeight.w600)),
-subtitle: const Text('Attiva solo se il collaboratore guida un veicolo aziendale'),
-value: isDriver,
-activeTrackColor: Colors.indigo,
-onChanged: (val) => aggiornaPermesso(u['id'], 'is_driver', val),
 ),
-if (accessoApp) ...[
-const Divider(height: 1),
-Container(
-width: double.infinity,
-color: Colors.teal.withOpacity(0.05),
-padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-child: const Text(
-'PERMESSI MODULI APP MOBILE',
+],
+),
+if (haAccessoApp) ...[
+const Divider(),
+const Text(
+'Moduli Visibili su App Mobile:',
+style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue),
+),
+...moduliApp.entries.map((entry) => SwitchListTile(
+dense: true,
+title: Text(entry.value),
+value: u[entry.key] == true,
+activeColor: Colors.blue.shade700,
+onChanged: (v) => aggiornaPermesso(u['id'], entry.key, v),
+)),
+],
+if (haAccessoWeb) ...[
+const Divider(),
+Row(
+children: [
+const Text(
+'Permessi Sezioni Portale Web:',
 style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF075E54)),
 ),
-),
-...moduliApp.entries.map((m) {
-final attivo = u[m.key] == true;
-return SwitchListTile(
-title: Text(m.value),
-value: attivo,
-activeTrackColor: const Color(0xFF128C7E),
-onChanged: (val) => aggiornaPermesso(u['id'], m.key, val),
-);
-}),
-],
-if (accessoWeb) ...[
-const Divider(height: 1),
-Container(
-width: double.infinity,
-color: Colors.indigo.withOpacity(0.05),
-padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-child: const Text(
-'PERMESSI SEZIONI PORTALE WEB',
-style: TextStyle(fontWeight: FontWeight.bold, color: Colors.indigo),
-),
-),
-SwitchListTile(
-title: const Text('Super Admin Web', style: TextStyle(fontWeight: FontWeight.bold)),
-subtitle: const Text('Abilita privilegi completi su tutto il portale desktop'),
-value: superAdmin,
-activeTrackColor: const Color(0xFF128C7E),
-onChanged: (val) => aggiornaPermesso(u['id'], 'is_super_admin', val),
-),
-Padding(
-padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-child: Wrap(
-spacing: 8,
-crossAxisAlignment: WrapCrossAlignment.center,
-children: [
-const Text('Imposta tutto Web in blocco:',
-style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black54)),
-OutlinedButton(
+const Spacer(),
+TextButton(
 onPressed: () => impostaTuttiPermessiWeb(u['id'], 'nessuno'),
 child: const Text('Tutto Nessuno'),
 ),
-OutlinedButton(
+TextButton(
 onPressed: () => impostaTuttiPermessiWeb(u['id'], 'lettura'),
 child: const Text('Tutto Lettura'),
 ),
-OutlinedButton(
+TextButton(
 onPressed: () => impostaTuttiPermessiWeb(u['id'], 'scrittura'),
-child: const Text('Tutto Lettura/Scrittura'),
+child: const Text('Tutto Scrittura'),
 ),
 ],
 ),
+SwitchListTile(
+dense: true,
+title: const Text(
+'Qualifica Super Admin (Accesso Completo)',
+style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red),
 ),
-...sezioniWeb.entries.map((s) {
-final valoreAttuale = (u[s.key] ?? 'nessuno').toString();
-return ListTile(
-title: Text(s.value),
-trailing: SegmentedButton(
-segments: const <ButtonSegment>[
+value: isSuperAdmin,
+activeColor: Colors.red,
+onChanged: (v) => aggiornaPermesso(u['id'], 'is_super_admin', v),
+),
+...sezioniWeb.entries.map((entry) {
+final val = (u[entry.key] ?? 'nessuno').toString();
+return Padding(
+padding: const EdgeInsets.symmetric(vertical: 4),
+child: Row(
+children: [
+Expanded(child: Text(entry.value)),
+SegmentedButton(
+segments: const [
 ButtonSegment(value: 'nessuno', label: Text('Nessuno')),
 ButtonSegment(value: 'lettura', label: Text('Lettura')),
-ButtonSegment(value: 'scrittura', label: Text('Lettura/Scrittura')),
+ButtonSegment(value: 'scrittura', label: Text('Scrittura')),
 ],
-selected: {valoreAttuale},
-onSelectionChanged: (val) => aggiornaPermesso(u['id'], s.key, val.first),
+selected: {val},
+onSelectionChanged: (sel) =>
+aggiornaPermesso(u['id'], entry.key, sel.first),
+),
+],
 ),
 );
 }),
 ],
-const Divider(height: 1),
-Padding(
-padding: const EdgeInsets.all(16),
-child: Align(
-alignment: Alignment.centerRight,
-child: OutlinedButton.icon(
-style: OutlinedButton.styleFrom(
-foregroundColor: Colors.red,
-side: const BorderSide(color: Colors.red),
-),
-onPressed: () => confermaEliminaUtente(u),
-icon: const Icon(Icons.delete_outline),
-label: const Text('ELIMINA COLLABORATORE'),
-),
+],
 ),
 ),
 ],

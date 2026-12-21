@@ -66,9 +66,14 @@ class WebPortalPageState extends State<WebPortalPage> {
       const SnackBar(content: Text('Tabella copiata in CSV per Excel!'), backgroundColor: Colors.green),
     );
   }
+
   void apriScheda(Map<String, dynamic> m) {
-    final righeFoto =
-       (m['foto_urls'] ?? '').toString().split(RegExp(r'[,\n]')).map((r) => r.trim()).where((r) => r.contains('http')).toList(); 
+    final righeFoto = (m['foto_urls'] ?? '')
+        .toString()
+        .split(RegExp(r'[,\n]'))
+        .map((r) => r.trim())
+        .where((r) => r.contains('http'))
+        .toList();
     final firma = (m['firma_driver_url'] ?? '').toString();
 
     showDialog(
@@ -163,12 +168,31 @@ class WebPortalPageState extends State<WebPortalPage> {
       onTap: () => setState(() => sezione = codice),
     );
   }
+
   @override
   Widget build(BuildContext context) {
+    final compartoUtente = (widget.profiloUtente['comparto'] ?? '').toString().trim().toUpperCase();
     final puoVedereMezzi = livello('perm_parco_mezzi') != 'nessuno' ||
         livello('perm_automezzi') != 'nessuno' ||
+        compartoUtente == 'AMMINISTRAZIONE' ||
+        compartoUtente == 'CO.GE.' ||
         isSuperAdmin;
-    final puoScrivereParco = livello('perm_parco_mezzi') == 'scrittura' || isSuperAdmin;
+    final puoScrivereParco = livello('perm_parco_mezzi') == 'scrittura' ||
+        compartoUtente == 'AMMINISTRAZIONE' ||
+        compartoUtente == 'CO.GE.' ||
+        isSuperAdmin;
+
+    final puoVedereControlli = livello('perm_controlli') != 'nessuno' ||
+        livello('perm_controlli_locali') != 'nessuno' ||
+        livello('perm_soddisfazione') != 'nessuno' ||
+        livello('perm_fondo_cassa') != 'nessuno' ||
+        compartoUtente == 'CONTROLLO QUALITÀ' ||
+        compartoUtente == 'DIREZIONE' ||
+        isSuperAdmin;
+    final puoScrivereControlli = livello('perm_controlli') == 'scrittura' ||
+        livello('perm_controlli_locali') == 'scrittura' ||
+        compartoUtente == 'CONTROLLO QUALITÀ' ||
+        isSuperAdmin;
 
     return Scaffold(
       appBar: AppBar(
@@ -200,7 +224,7 @@ class WebPortalPageState extends State<WebPortalPage> {
             color: Colors.grey.shade100,
             child: ListView(
               children: [
-                if (livello('perm_dashboard') != 'nessuno')
+                if (livello('perm_dashboard') != 'nessuno' || isSuperAdmin)
                   voceMenu(
                       icona: Icons.analytics, titolo: 'Dashboard & Grafici', codice: 'dashboard'),
                 if (puoVedereMezzi)
@@ -224,210 +248,229 @@ class WebPortalPageState extends State<WebPortalPage> {
                             voceMenu(
                                 icona: Icons.speed,
                                 titolo: 'Rilevazioni Km & Consumi',
-                                codice: 'mezzi_km',
-                                isSottoVoce: true),
-                            voceMenu(
-                                icona: Icons.build,
-                                titolo: 'Manutenzioni & Fatture',
-                                codice: 'mezzi_manutenzioni',
-                                isSottoVoce: true),
-                            voceMenu(
-                                icona: Icons.fact_check_outlined,
-                                titolo: 'Verbali Controllo App',
-                                codice: 'mezzi_verbali',
-                                isSottoVoce: true),
-                            voceMenu(
-                                icona: Icons.calculate,
-                                titolo: 'Costi & Budget',
-                                codice: 'mezzi_budget',
-                                isSottoVoce: true),
-                          ],
-                        )
-                      : voceMenu(
-                          icona: Icons.local_shipping,
-                          titolo: 'Automezzi',
-                          codice: 'mezzi_anagrafica',
-                          coloreIcona: const Color(0xFF075E54),
-                        ),
-                if (livello('perm_controlli_locali') != 'nessuno') ...[
-                  voceMenu(
-                      icona: Icons.storefront,
-                      titolo: 'Controlli Esercenti',
-                      codice: 'esercenti'),
-                  voceMenu(icona: Icons.casino, titolo: 'Controlli AWP', codice: 'awp'),
-                ],
-                if (livello('perm_soddisfazione') != 'nessuno')
-                  voceMenu(icona: Icons.star_rate, titolo: 'Interviste DR 15', codice: 'dr15'),
-                if (livello('perm_fondo_cassa') != 'nessuno')
-                  voceMenu(icona: Icons.euro, titolo: 'Verifica Fondo Cassa', codice: 'cassa'),
-                voceMenu(
-                    icona: Icons.report_problem,
-                    titolo: 'Non Conformità',
-                    codice: 'non_conformita',
-                    coloreIcona: Colors.red),
-                voceMenu(
-                    icona: Icons.fact_check,
-                    titolo: 'Copertura Controlli 2026',
-                    codice: 'copertura_2026',
-                    coloreIcona: Colors.indigo),
-                if (isSuperAdmin) ...[
-                  const Divider(),
-                  voceMenu(
-                      icona: Icons.tune,
-                      titolo: 'Regia Domande & NC',
-                      codice: 'regia_domande',
-                      coloreIcona: Colors.teal),
-                  voceMenu(
-                      icona: Icons.admin_panel_settings,
-                      titolo: 'Gestione Permessi',
-                      codice: 'permessi',
-                      coloreIcona: Colors.indigo),
-                ],
-              ],
-            ),
-          ),
-          Expanded(
-            child: loading
-                ? const Center(child: CircularProgressIndicator())
-                : sezione == 'permessi'
-                    ? const GestionePermessiPage()
-                    : sezione == 'non_conformita'
-                        ? Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: GestioneNonConformitaWeb(
-                                nomeAdmin: '${widget.profiloUtente['nome_completo'] ?? 'Admin'}'),
-                          )
-                        : sezione == 'copertura_2026'
-                            ? const Padding(
-                                padding: EdgeInsets.all(20),
-                                child: CoperturaControlli2026Web(),
-                              )
-                            : sezione == 'regia_domande'
-                                ? const Padding(
-                                    padding: EdgeInsets.all(20),
-                                    child: RegiaDomandeWeb(),
-                                  )
-                                : sezione == 'mezzi_verbali'
-                                    ? buildTabellaAutomezzi()
-                                    : sezione.startsWith('mezzi_')
-                                        ? ParcoAutomezziPage(
-                                            key: ValueKey(sezione),
-                                            sottoSezione: sezione.replaceFirst('mezzi_', ''),
-                                            puoScrivere: puoScrivereParco,
-                                            isSuperAdmin: isSuperAdmin,
-                                          )
-                                        : sezione == 'esercenti'
-                                            ? SezioneGenericaWeb(
-                                                titolo: 'Controlli Esercenti',
-                                                tabella: 'controllo_esercente',
-                                                colonne: const [
-                                                  'id',
-                                                  'data_controllo',
-                                                  'operatore',
-                                                  'filiale',
-                                                  'codice_cliente',
-                                                  'ragione_sociale',
-                                                  'ludopatia_esposta',
-                                                  'divieto_minori',
-                                                  'tabella_giochi_proibiti',
-                                                  'licenza_tulps',
-                                                  'area_gioco_dedicata',
-                                                  'pc_raccolta_scommesse',
-                                                  'corrispondenza_cash_awp',
-                                                  'altro_gestore_presente',
-                                                  'posizionamento_pda_cavi',
-                                                  'scadenza',
-                                                  'note'
-                                                ],
-                                                isSuperAdmin: isSuperAdmin,
-                                                puoScrivere: livello('perm_controlli_locali') ==
-                                                    'scrittura',
-                                              )
-                                            : sezione == 'awp'
-                                                ? SezioneGenericaWeb(
-                                                    titolo: 'Controlli AWP',
-                                                    tabella: 'controllo_awp',
-                                                    colonne: const [
-                                                      'id',
-                                                      'data_controllo',
-                                                      'operatore',
-                                                      'filiale',
-                                                      'esattore',
-                                                      'codice_cliente',
-                                                      'nome_locale',
-                                                      'matricola_awp',
-                                                      'carica_fisica_cash',
-                                                      'scheda_ancorata_mobile',
-                                                      'ludopatia_presente_awp',
-                                                      'pulsanti_esternamente_integri',
-                                                      'nulla_osta_esposto',
-                                                      'etichetta_esterna_presente',
-                                                      'sigilli_integri',
-                                                      'scheda_esplicativa_presente',
-                                                      'luci_testatina_funzionanti',
-                                                      'luci_plancia_funzionanti',
-                                                      'apparecchio_esternamente_pulito',
-                                                      'apparecchio_internamente_pulito',
-                                                      'cambiamonete_ancorato',
-                                                      'batteria_gruppo_continuita',
-                                                      'qrcode',
-                                                      'scadenza',
-                                                      'note'
-                                                    ],
-                                                    isSuperAdmin: isSuperAdmin,
-                                                    puoScrivere:
-                                                        livello('perm_controlli_locali') ==
-                                                            'scrittura',
-                                                  )
-                                                : sezione == 'dr15'
-                                                    ? SezioneGenericaWeb(
-                                                        titolo: 'Interviste Soddisfazione DR 15',
-                                                        tabella: 'intervista_soddisfazione',
-                                                        colonne: const [
-                                                          'id',
-                                                          'operatore',
-                                                          'codice_cliente',
-                                                          'nome_locale',
-                                                          'nome_esattore',
-                                                          'tempi_risposta_guasti',
-                                                          'tempi_risposta_ricarica_change',
-                                                          'professionalita_esattore',
-                                                          'cortesia_dialogo_esattore',
-                                                          'nome_tecnico_installatore',
-                                                          'professionalita_tecnico',
-                                                          'cortesia_dialogo_tecnico',
-                                                          'soddisfatto_awp',
-                                                          'consiglierebbe_rgi',
-                                                          'suggerimenti_note'
-                                                        ],
-                                                        isSuperAdmin: isSuperAdmin,
-                                                        puoScrivere:
-                                                            livello('perm_soddisfazione') ==
-                                                                'scrittura',
-                                                      )
-                                                    : sezione == 'cassa'
-                                                        ? SezioneGenericaWeb(
-                                                            titolo: 'Verifiche Fondo Cassa',
-                                                            tabella: 'verifica_fondo_cassa',
-                                                            colonne: const [
-                                                              'id',
-                                                              'operatore',
-                                                              'filiale',
-                                                              'nome_esattore_cassiere',
-                                                              'importo_fondo_cassa_athena',
-                                                              'importo_fondo_cassa_contato',
-                                                              'scarti_athena',
-                                                              'non_presenti_athena',
-                                                              'totale_rilevato',
-                                                              'differenza',
-                                                              'ricevi_report_change',
-                                                              'ricevi_report_maturato',
-                                                              'note'
-                                                            ],
-                                                            isSuperAdmin: isSuperAdmin,
-                                                            puoScrivere:
-livello('perm_fondo_cassa') ==
-'scrittura',
+codice: 'mezzi_km',
+isSottoVoce: true),
+voceMenu(
+icona: Icons.build,
+titolo: 'Manutenzioni & Fatture',
+codice: 'mezzi_manutenzioni',
+isSottoVoce: true),
+voceMenu(
+icona: Icons.fact_check_outlined,
+titolo: 'Verbali Controllo App',
+codice: 'mezzi_verbali',
+isSottoVoce: true),
+voceMenu(
+icona: Icons.calculate,
+titolo: 'Costi & Budget',
+codice: 'mezzi_budget',
+isSottoVoce: true),
+],
+)
+: voceMenu(
+icona: Icons.local_shipping,
+titolo: 'Automezzi',
+codice: 'mezzi_anagrafica',
+coloreIcona: const Color(0xFF075E54),
+),
+if (puoVedereControlli)
+menuAperto
+? ExpansionTile(
+leading: const Icon(Icons.checklist_rtl, color: Colors.indigo),
+title: const Text('Controlli',
+style: TextStyle(fontWeight: FontWeight.w600)),
+initiallyExpanded: sezione.startsWith('controlli_'),
+children: [
+voceMenu(
+icona: Icons.storefront,
+titolo: 'Controlli Esercenti',
+codice: 'controlli_esercenti',
+isSottoVoce: true),
+voceMenu(
+icona: Icons.casino,
+titolo: 'Controlli AWP',
+codice: 'controlli_awp',
+isSottoVoce: true),
+voceMenu(
+icona: Icons.star_rate,
+titolo: 'Interviste DR 15',
+codice: 'controlli_dr15',
+isSottoVoce: true),
+voceMenu(
+icona: Icons.euro,
+titolo: 'Verifica Fondo Cassa',
+codice: 'controlli_cassa',
+isSottoVoce: true),
+voceMenu(
+icona: Icons.report_problem,
+titolo: 'Non Conformità',
+codice: 'controlli_nc',
+coloreIcona: Colors.red,
+isSottoVoce: true),
+],
+)
+: voceMenu(
+icona: Icons.checklist_rtl,
+titolo: 'Controlli',
+codice: 'controlli_esercenti',
+coloreIcona: Colors.indigo,
+),
+voceMenu(
+icona: Icons.fact_check,
+titolo: 'Copertura Controlli 2026',
+codice: 'copertura_2026',
+coloreIcona: Colors.indigo),
+if (isSuperAdmin) ...[
+const Divider(),
+voceMenu(
+icona: Icons.tune,
+titolo: 'Regia Domande & NC',
+codice: 'regia_domande',
+coloreIcona: Colors.teal),
+voceMenu(
+icona: Icons.admin_panel_settings,
+titolo: 'Gestione Permessi',
+codice: 'permessi',
+coloreIcona: Colors.indigo),
+],
+],
+),
+),
+Expanded(
+child: loading
+? const Center(child: CircularProgressIndicator())
+: sezione == 'permessi'
+? const GestionePermessiPage()
+: sezione == 'controlli_nc'
+? Padding(
+padding: const EdgeInsets.all(20),
+child: GestioneNonConformitaWeb(
+nomeAdmin: '${widget.profiloUtente['nome_completo'] ?? 'Admin'}'),
+)
+: sezione == 'copertura_2026'
+? const Padding(
+padding: EdgeInsets.all(20),
+child: CoperturaControlli2026Web(),
+)
+: sezione == 'regia_domande'
+? const Padding(
+padding: EdgeInsets.all(20),
+child: RegiaDomandeWeb(),
+)
+: sezione == 'mezzi_verbali'
+? buildTabellaAutomezzi()
+: sezione.startsWith('mezzi_')
+? ParcoAutomezziPage(
+key: ValueKey(sezione),
+sottoSezione: sezione.replaceFirst('mezzi_', ''),
+puoScrivere: puoScrivereParco,
+isSuperAdmin: isSuperAdmin,
+)
+: sezione == 'controlli_esercenti'
+? SezioneGenericaWeb(
+titolo: 'Controlli Esercenti',
+tabella: 'controllo_esercente',
+colonne: const [
+'id',
+'data_controllo',
+'operatore',
+'filiale',
+'codice_cliente',
+'ragione_sociale',
+'ludopatia_esposta',
+'divieto_minori',
+'tabella_giochi_proibiti',
+'licenza_tulps',
+'area_gioco_dedicata',
+'pc_raccolta_scommesse',
+'corrispondenza_cash_awp',
+'altro_gestore_presente',
+'posizionamento_pda_cavi',
+'scadenza',
+'note'
+],
+isSuperAdmin: isSuperAdmin,
+puoScrivere: puoScrivereControlli,
+)
+: sezione == 'controlli_awp'
+? SezioneGenericaWeb(
+titolo: 'Controlli AWP',
+tabella: 'controllo_awp',
+colonne: const [
+'id',
+'data_controllo',
+'operatore',
+'filiale',
+'esattore',
+'codice_cliente',
+'nome_locale',
+'matricola_awp',
+'carica_fisica_cash',
+'scheda_ancorata_mobile',
+'ludopatia_presente_awp',
+'pulsanti_esternamente_integri',
+'nulla_osta_esposto',
+'etichetta_esterna_presente',
+'sigilli_integri',
+'scheda_esplicativa_presente',
+'luci_testatina_funzionanti',
+'luci_plancia_funzionanti',
+'apparecchio_esternamente_pulito',
+'apparecchio_internamente_pulito',
+'cambiamonete_ancorato',
+'batteria_gruppo_continuita',
+'qrcode',
+'scadenza',
+'note'
+],
+isSuperAdmin: isSuperAdmin,
+puoScrivere: puoScrivereControlli,
+)
+: sezione == 'controlli_dr15'
+? SezioneGenericaWeb(
+titolo: 'Interviste Soddisfazione DR 15',
+tabella: 'intervista_soddisfazione',
+colonne: const [
+'id',
+'operatore',
+'codice_cliente',
+'nome_locale',
+'nome_esattore',
+'tempi_risposta_guasti',
+'tempi_risposta_ricarica_change',
+'professionalita_esattore',
+'cortesia_dialogo_esattore',
+'nome_tecnico_installatore',
+'professionalita_tecnico',
+'cortesia_dialogo_tecnico',
+'soddisfatto_awp',
+'consiglierebbe_rgi',
+'suggerimenti_note'
+],
+isSuperAdmin: isSuperAdmin,
+puoScrivere: puoScrivereControlli,
+)
+: sezione == 'controlli_cassa'
+? SezioneGenericaWeb(
+titolo: 'Verifiche Fondo Cassa',
+tabella: 'verifica_fondo_cassa',
+colonne: const [
+'id',
+'operatore',
+'filiale',
+'nome_esattore_cassiere',
+'importo_fondo_cassa_athena',
+'importo_fondo_cassa_contato',
+'scarti_athena',
+'non_presenti_athena',
+'totale_rilevato',
+'differenza',
+'ricevi_report_change',
+'ricevi_report_maturato',
+'note'
+],
+isSuperAdmin: isSuperAdmin,
+puoScrivere: puoScrivereControlli,
 )
 : DashboardGraficiMezzi(mezzi: mezzi),
 ),
