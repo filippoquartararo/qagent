@@ -68,7 +68,7 @@ class WebPortalPageState extends State<WebPortalPage> {
   }
   void apriScheda(Map<String, dynamic> m) {
     final righeFoto =
-        (m['foto_urls'] ?? '').toString().split('\n').where((r) => r.contains('http')).toList();
+       (m['foto_urls'] ?? '').toString().split(RegExp(r'[,\n]')).map((r) => r.trim()).where((r) => r.contains('http')).toList(); 
     final firma = (m['firma_driver_url'] ?? '').toString();
 
     showDialog(
