@@ -14,7 +14,6 @@ Future<void> main() async {
 
   runApp(const QAgentApp());
 }
-
 class QAgentApp extends StatelessWidget {
   const QAgentApp({super.key});
 
