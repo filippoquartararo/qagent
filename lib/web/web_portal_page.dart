@@ -25,7 +25,8 @@ class WebPortalPageState extends State<WebPortalPage> {
   bool loading = false;
 
   bool get isSuperAdmin => widget.profiloUtente['is_super_admin'] == true;
-  String livello(String col) => (widget.profiloUtente[col] ?? 'nessuno').toString();
+  String livello(String col) =>
+      isSuperAdmin ? 'scrittura' : (widget.profiloUtente[col] ?? 'nessuno').toString();
 
   @override
   void initState() {
@@ -171,28 +172,20 @@ class WebPortalPageState extends State<WebPortalPage> {
 
   @override
   Widget build(BuildContext context) {
-    final compartoUtente = (widget.profiloUtente['comparto'] ?? '').toString().trim().toUpperCase();
     final puoVedereMezzi = livello('perm_parco_mezzi') != 'nessuno' ||
-        livello('perm_automezzi') != 'nessuno' ||
-        compartoUtente == 'AMMINISTRAZIONE' ||
-        compartoUtente == 'CO.GE.' ||
-        isSuperAdmin;
-    final puoScrivereParco = livello('perm_parco_mezzi') == 'scrittura' ||
-        compartoUtente == 'AMMINISTRAZIONE' ||
-        compartoUtente == 'CO.GE.' ||
-        isSuperAdmin;
+        livello('perm_automezzi') != 'nessuno';
+    final puoScrivereParco = livello('perm_parco_mezzi') == 'scrittura';
 
-    final puoVedereControlli = livello('perm_controlli') != 'nessuno' ||
-        livello('perm_controlli_locali') != 'nessuno' ||
-        livello('perm_soddisfazione') != 'nessuno' ||
-        livello('perm_fondo_cassa') != 'nessuno' ||
-        compartoUtente == 'CONTROLLO QUALITÀ' ||
-        compartoUtente == 'DIREZIONE' ||
-        isSuperAdmin;
-    final puoScrivereControlli = livello('perm_controlli') == 'scrittura' ||
-        livello('perm_controlli_locali') == 'scrittura' ||
-        compartoUtente == 'CONTROLLO QUALITÀ' ||
-        isSuperAdmin;
+    final puoEsercenti = livello('perm_controlli_locali') != 'nessuno';
+    final puoAwp = livello('perm_controlli_locali') != 'nessuno';
+    final puoDr15 = livello('perm_soddisfazione') != 'nessuno';
+    final puoCassa = livello('perm_fondo_cassa') != 'nessuno';
+    final puoNc = livello('perm_non_conformita') != 'nessuno';
+    final puoCopertura = livello('perm_copertura_2026') != 'nessuno';
+    final puoRegia = livello('perm_regia_domande') != 'nessuno';
+
+    final puoVedereControlli =
+        puoEsercenti || puoAwp || puoDr15 || puoCassa || puoNc || puoCopertura || puoRegia;
 
     return Scaffold(
       appBar: AppBar(
@@ -220,11 +213,11 @@ class WebPortalPageState extends State<WebPortalPage> {
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            width: menuAperto ? 245 : 64,
+            width: menuAperto ? 255 : 64,
             color: Colors.grey.shade100,
             child: ListView(
               children: [
-                if (livello('perm_dashboard') != 'nessuno' || isSuperAdmin)
+                if (livello('perm_dashboard') != 'nessuno')
                   voceMenu(
                       icona: Icons.analytics, titolo: 'Dashboard & Grafici', codice: 'dashboard'),
                 if (puoVedereMezzi)
@@ -235,35 +228,38 @@ class WebPortalPageState extends State<WebPortalPage> {
                               style: TextStyle(fontWeight: FontWeight.w600)),
                           initiallyExpanded: sezione.startsWith('mezzi_'),
                           children: [
-                            voceMenu(
-                                icona: Icons.directions_car,
-                                titolo: 'Anagrafica Automezzi',
-                                codice: 'mezzi_anagrafica',
-                                isSottoVoce: true),
-                            voceMenu(
-                                icona: Icons.history,
-                                titolo: 'Assegnazioni & Storico',
-                                codice: 'mezzi_assegnazioni',
-                                isSottoVoce: true),
-                            voceMenu(
-                                icona: Icons.speed,
-                                titolo: 'Rilevazioni Km & Consumi',
-codice: 'mezzi_km',
-isSottoVoce: true),
-voceMenu(
+                            if (livello('perm_parco_mezzi') != 'nessuno') ...[
+                              voceMenu(
+                                  icona: Icons.directions_car,
+                                  titolo: 'Anagrafica Automezzi',
+                                  codice: 'mezzi_anagrafica',
+                                  isSottoVoce: true),
+                              voceMenu(
+                                  icona: Icons.history,
+                                  titolo: 'Assegnazioni & Storico',
+                                  codice: 'mezzi_assegnazioni',
+                                  isSottoVoce: true),
+                              voceMenu(
+                                  icona: Icons.speed,
+                                  titolo: 'Rilevazioni Km & Consumi',
+                                  codice: 'mezzi_km',
+                                  isSottoVoce: true),
+                              voceMenu(
 icona: Icons.build,
 titolo: 'Manutenzioni & Fatture',
 codice: 'mezzi_manutenzioni',
 isSottoVoce: true),
 voceMenu(
-icona: Icons.fact_check_outlined,
-titolo: 'Verbali Controllo App',
-codice: 'mezzi_verbali',
-isSottoVoce: true),
-voceMenu(
 icona: Icons.calculate,
 titolo: 'Costi & Budget',
 codice: 'mezzi_budget',
+isSottoVoce: true),
+],
+if (livello('perm_automezzi') != 'nessuno')
+voceMenu(
+icona: Icons.fact_check_outlined,
+titolo: 'Verbali Controllo App',
+codice: 'mezzi_verbali',
 isSottoVoce: true),
 ],
 )
@@ -281,31 +277,50 @@ title: const Text('Controlli',
 style: TextStyle(fontWeight: FontWeight.w600)),
 initiallyExpanded: sezione.startsWith('controlli_'),
 children: [
+if (puoEsercenti)
 voceMenu(
 icona: Icons.storefront,
 titolo: 'Controlli Esercenti',
 codice: 'controlli_esercenti',
 isSottoVoce: true),
+if (puoAwp)
 voceMenu(
 icona: Icons.casino,
 titolo: 'Controlli AWP',
 codice: 'controlli_awp',
 isSottoVoce: true),
+if (puoDr15)
 voceMenu(
 icona: Icons.star_rate,
 titolo: 'Interviste DR 15',
 codice: 'controlli_dr15',
 isSottoVoce: true),
+if (puoCassa)
 voceMenu(
 icona: Icons.euro,
 titolo: 'Verifica Fondo Cassa',
 codice: 'controlli_cassa',
 isSottoVoce: true),
+if (puoNc)
 voceMenu(
 icona: Icons.report_problem,
 titolo: 'Non Conformità',
 codice: 'controlli_nc',
 coloreIcona: Colors.red,
+isSottoVoce: true),
+if (puoCopertura)
+voceMenu(
+icona: Icons.fact_check,
+titolo: 'Copertura Controlli 2026',
+codice: 'controlli_copertura',
+coloreIcona: Colors.indigo,
+isSottoVoce: true),
+if (puoRegia)
+voceMenu(
+icona: Icons.tune,
+titolo: 'Regia Domande & NC',
+codice: 'controlli_regia',
+coloreIcona: Colors.teal,
 isSottoVoce: true),
 ],
 )
@@ -315,18 +330,8 @@ titolo: 'Controlli',
 codice: 'controlli_esercenti',
 coloreIcona: Colors.indigo,
 ),
-voceMenu(
-icona: Icons.fact_check,
-titolo: 'Copertura Controlli 2026',
-codice: 'copertura_2026',
-coloreIcona: Colors.indigo),
 if (isSuperAdmin) ...[
 const Divider(),
-voceMenu(
-icona: Icons.tune,
-titolo: 'Regia Domande & NC',
-codice: 'regia_domande',
-coloreIcona: Colors.teal),
 voceMenu(
 icona: Icons.admin_panel_settings,
 titolo: 'Gestione Permessi',
@@ -347,12 +352,12 @@ padding: const EdgeInsets.all(20),
 child: GestioneNonConformitaWeb(
 nomeAdmin: '${widget.profiloUtente['nome_completo'] ?? 'Admin'}'),
 )
-: sezione == 'copertura_2026'
+: sezione == 'controlli_copertura'
 ? const Padding(
 padding: EdgeInsets.all(20),
 child: CoperturaControlli2026Web(),
 )
-: sezione == 'regia_domande'
+: sezione == 'controlli_regia'
 ? const Padding(
 padding: EdgeInsets.all(20),
 child: RegiaDomandeWeb(),
@@ -390,7 +395,8 @@ colonne: const [
 'note'
 ],
 isSuperAdmin: isSuperAdmin,
-puoScrivere: puoScrivereControlli,
+puoScrivere:
+livello('perm_controlli_locali') == 'scrittura',
 )
 : sezione == 'controlli_awp'
 ? SezioneGenericaWeb(
@@ -424,7 +430,9 @@ colonne: const [
 'note'
 ],
 isSuperAdmin: isSuperAdmin,
-puoScrivere: puoScrivereControlli,
+puoScrivere:
+livello('perm_controlli_locali') ==
+'scrittura',
 )
 : sezione == 'controlli_dr15'
 ? SezioneGenericaWeb(
@@ -448,7 +456,9 @@ colonne: const [
 'suggerimenti_note'
 ],
 isSuperAdmin: isSuperAdmin,
-puoScrivere: puoScrivereControlli,
+puoScrivere:
+livello('perm_soddisfazione') ==
+'scrittura',
 )
 : sezione == 'controlli_cassa'
 ? SezioneGenericaWeb(
@@ -470,7 +480,9 @@ colonne: const [
 'note'
 ],
 isSuperAdmin: isSuperAdmin,
-puoScrivere: puoScrivereControlli,
+puoScrivere:
+livello('perm_fondo_cassa') ==
+'scrittura',
 )
 : DashboardGraficiMezzi(mezzi: mezzi),
 ),

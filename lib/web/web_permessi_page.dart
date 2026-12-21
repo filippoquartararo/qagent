@@ -18,9 +18,14 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
 
   final Map<String, String> sezioniWeb = {
     'perm_dashboard': 'Dashboard & Grafici',
-    'perm_parco_mezzi': 'Parco Automezzi & Flotta',
-    'perm_automezzi': 'Verbali Controllo Automezzi',
-    'perm_controlli': 'Controlli (Esercenti, AWP, DR 15, Fondo Cassa, NC)',
+    'perm_parco_mezzi': 'Automezzi • Parco, Assegnazioni, Km & Manutenzioni',
+    'perm_automezzi': 'Automezzi • Verbali Controllo App',
+    'perm_controlli_locali': 'Controlli • Esercenti & AWP',
+    'perm_soddisfazione': 'Controlli • Interviste DR 15',
+    'perm_fondo_cassa': 'Controlli • Verifica Fondo Cassa',
+    'perm_non_conformita': 'Controlli • Non Conformità',
+    'perm_copertura_2026': 'Controlli • Copertura Controlli 2026',
+    'perm_regia_domande': 'Controlli • Regia Domande & NC',
     'perm_ricambi': 'Magazzino & Ricambi',
     'perm_guasti': 'Segnalazioni Guasti',
     'perm_documenti': 'Contratti & Documenti',
