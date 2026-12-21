@@ -83,6 +83,9 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
       );
     }
   }
+  List<Map<String, dynamic>> get soloDriver =>
+    utenti.where((u) => u['is_driver'] == true).toList();
+
   String mansionePerUtente(String nome) {
     final n = nome.trim().toUpperCase();
     final trovato = utenti.firstWhere(
@@ -153,9 +156,10 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
       'FILIALE DI SALERNO',
       'FILIALE DI CAMPOBASSO',
       'FILIALE DI ROMA',
-      ...utenti
+            ...soloDriver
           .map((u) => '${u['nome_completo'] ?? ''}'.trim().toUpperCase())
           .where((n) => n.isNotEmpty),
+
     }.toList();
     final ok = await showDialog<bool>(
       context: context,
