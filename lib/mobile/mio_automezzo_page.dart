@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'dr31_cambio_mezzo_page.dart';
 
 class MioAutomezzoPage extends StatefulWidget {
@@ -73,7 +74,7 @@ class MioAutomezzoPageState extends State<MioAutomezzoPage> {
             .select()
             .eq('targa', targa)
             .order('data_intervento', ascending: false)
-            .limit(20);
+            .limit(30);
         final resRil = await db
             .from('automezzi_rilevazioni_mensili')
             .select()
@@ -110,6 +111,104 @@ class MioAutomezzoPageState extends State<MioAutomezzoPage> {
     }
   }
 
+  String formattaValore(String chiave, dynamic grezzo) {
+    final testo = '$grezzo'.trim();
+    if (chiave.contains('created_at') || chiave.contains('updated_at')) {
+      final dt = DateTime.tryParse(testo)?.toLocal();
+      if (dt != null) {
+        final g = dt.day.toString().padLeft(2, '0');
+        final m = dt.month.toString().padLeft(2, '0');
+        final h = dt.hour.toString().padLeft(2, '0');
+        final min = dt.minute.toString().padLeft(2, '0');
+        return '$g/$m/${dt.year} $h:$min';
+      }
+    }
+    return testo;
+  }
+
+  void apriDettaglioIntervento(Map<String, dynamic> m) {
+    final voci = m.entries
+        .where((e) => e.value != null && '${e.value}'.trim().isNotEmpty && e.key != 'id')
+        .toList();
+
+    showDialog(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        contentPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        title: Text(
+          'Intervento • ${m['data_intervento'] ?? '-'}',
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        ),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: Table(
+              border: TableBorder.all(color: Colors.grey.shade300, width: 0.8),
+              columnWidths: const {
+                0: FlexColumnWidth(1.1),
+                1: FlexColumnWidth(1.5),
+              },
+              children: voci.map((e) {
+                final etichetta = e.key.replaceAll('_', ' ').toUpperCase();
+                final valore = formattaValore(e.key, e.value);
+                return TableRow(
+                  children: [
+                    Container(
+                      color: Colors.indigo.shade50,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: Text(
+                        etichetta,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.indigo,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: valore.startsWith('http')
+                          ? InkWell(
+                              onTap: () {
+                                final uri = Uri.tryParse(valore);
+                                if (uri != null) {
+                                  launchUrl(uri, mode: LaunchMode.externalApplication);
+                                }
+                              },
+                              child: const Text(
+                                'Apri allegato',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.indigo,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            )
+                          : Text(
+                              valore,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.black87,
+                              ),
+                            ),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('CHIUDI'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> mostraPopupPromemoriaKm(Map<String, dynamic> mezzo, DateTime oggi) async {
     final rif = periodoRiferimento(oggi);
     final popupKmCtrl = TextEditingController();
@@ -118,8 +217,8 @@ class MioAutomezzoPageState extends State<MioAutomezzoPage> {
     await showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setDialogState) => AlertDialog(
           title: Row(
             children: [
               const Icon(Icons.notifications_active, color: Colors.orange),
@@ -169,125 +268,118 @@ class MioAutomezzoPageState extends State<MioAutomezzoPage> {
                       }
                       setDialogState(() => salvataggio = true);
                       final ok = await salvaRilevazioneSuDb(mezzo, km, rif.mese, rif.anno);
-                      if (!mounted) return;
-                      if (ok) {
-                        Navigator.pop(ctx);
-                        caricaDatiVeicolo();
-                      } else {
-                        setDialogState(() => salvataggio = false);
-                      }
-                    },
-              icon: const Icon(Icons.check),
-              label: Text(salvataggio ? 'INVIO...' : 'INVIA KM'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<bool> salvaRilevazioneSuDb(
-    Map<String, dynamic> mezzo,
-    int km,
-    int meseRif,
-    int annoRif,
-  ) async {
-    try {
-      await Supabase.instance.client.from('automezzi_rilevazioni_mensili').insert({
-        'targa': mezzo['targa'],
-        'anno': annoRif,
-        'mese': meseRif,
-        'km_attuali': km,
-        'driver': widget.nomeOperatore.trim().toUpperCase(),
-      });
-      if (!mounted) return true;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Km validati e salvati per il periodo $meseRif/$annoRif!'),
-          backgroundColor: Colors.green,
-        ),
-      );
-      return true;
-    } catch (e) {
-      if (!mounted) return false;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Errore salvataggio km: $e'), backgroundColor: Colors.red),
-      );
-      return false;
-    }
-  }
-
-  Future<void> inviaChilometri() async {
-    final mezzo = veicolo;
-    if (mezzo == null) return;
-
-    final km = int.tryParse(kmCtrl.text.trim().replaceAll('.', ''));
-    if (km == null || km <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Inserisci un valore chilometri valido'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    final oggi = DateTime.now();
-    if (!isFinestraKmValida(oggi)) {
-      kmCtrl.clear();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Dato non registrato: la rilevazione Km mensile è aperta solo dal 30 al 2 di ogni mese.',
-          ),
-          backgroundColor: Colors.orange,
-          duration: Duration(seconds: 4),
-        ),
-      );
-      return;
-    }
-
-    final rif = periodoRiferimento(oggi);
-    setState(() => invioKm = true);
-    final ok = await salvaRilevazioneSuDb(mezzo, km, rif.mese, rif.anno);
-    if (mounted) setState(() => invioKm = false);
-    if (ok) {
-      kmCtrl.clear();
-      caricaDatiVeicolo();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final oggi = DateTime.now();
-    final finestraAperta = isFinestraKmValida(oggi);
-    final giaInviati = kmPeriodoGiaInseriti(oggi);
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Il Mio Automezzo')),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: caricaDatiVeicolo,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.indigo,
-                        padding: const EdgeInsets.all(14),
-                      ),
-                      onPressed: () async {
-                        final aggiornato = await Navigator.push<bool>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                Dr31CambioMezzoPage(nomeSubentrante: widget.nomeOperatore),
-                          ),
-                        );
-                        if (aggiornato == true) caricaDatiVeicolo();
+if (!mounted) return;
+if (ok) {
+Navigator.pop(ctx);
+caricaDatiVeicolo();
+} else {
+setDialogState(() => salvataggio = false);
+}
+},
+icon: const Icon(Icons.check),
+label: Text(salvataggio ? 'INVIO...' : 'INVIA KM'),
+),
+],
+),
+),
+);
+}
+Future salvaRilevazioneSuDb(
+Map<String, dynamic> mezzo,
+int km,
+int meseRif,
+int annoRif,
+) async {
+try {
+await Supabase.instance.client.from('automezzi_rilevazioni_mensili').insert({
+'targa': mezzo['targa'],
+'anno': annoRif,
+'mese': meseRif,
+'km_attuali': km,
+'driver': widget.nomeOperatore.trim().toUpperCase(),
+});
+if (!mounted) return true;
+ScaffoldMessenger.of(context).showSnackBar(
+SnackBar(
+content: Text('Km validati e salvati per il periodo $meseRif/$annoRif!'),
+backgroundColor: Colors.green,
+),
+);
+return true;
+} catch (e) {
+if (!mounted) return false;
+ScaffoldMessenger.of(context).showSnackBar(
+SnackBar(content: Text('Errore salvataggio km: $e'), backgroundColor: Colors.red),
+);
+return false;
+}
+}
+Future inviaChilometri() async {
+final mezzo = veicolo;
+if (mezzo == null) return;
+final km = int.tryParse(kmCtrl.text.trim().replaceAll('.', ''));
+if (km == null || km <= 0) {
+ScaffoldMessenger.of(context).showSnackBar(
+const SnackBar(
+content: Text('Inserisci un valore chilometri valido'),
+backgroundColor: Colors.orange,
+),
+);
+return;
+}
+final oggi = DateTime.now();
+if (!isFinestraKmValida(oggi)) {
+kmCtrl.clear();
+ScaffoldMessenger.of(context).showSnackBar(
+const SnackBar(
+content: Text(
+'Dato non registrato: la rilevazione Km mensile è aperta solo dal 30 al 2 di ogni mese.',
+),
+backgroundColor: Colors.orange,
+duration: Duration(seconds: 4),
+),
+);
+return;
+}
+final rif = periodoRiferimento(oggi);
+setState(() => invioKm = true);
+final ok = await salvaRilevazioneSuDb(mezzo, km, rif.mese, rif.anno);
+if (mounted) setState(() => invioKm = false);
+if (ok) {
+kmCtrl.clear();
+caricaDatiVeicolo();
+}
+}
+@override
+Widget build(BuildContext context) {
+final oggi = DateTime.now();
+final finestraAperta = isFinestraKmValida(oggi);
+final giaInviati = kmPeriodoGiaInseriti(oggi);
+return Scaffold(
+appBar: AppBar(title: const Text('Il Mio Automezzo')),
+body: loading
+? const Center(child: CircularProgressIndicator())
+: RefreshIndicator(
+onRefresh: caricaDatiVeicolo,
+child: ListView(
+padding: const EdgeInsets.all(16),
+children: [
+SizedBox(
+width: double.infinity,
+child: FilledButton.icon(
+style: FilledButton.styleFrom(
+backgroundColor: Colors.indigo,
+padding: const EdgeInsets.all(14),
+),
+onPressed: () async {
+final aggiornato = await Navigator.push(
+context,
+MaterialPageRoute(
+builder: (BuildContext ctx) =>
+Dr31CambioMezzoPage(nomeSubentrante: widget.nomeOperatore),
+),
+);
+if (aggiornato == true) caricaDatiVeicolo();
 },
 icon: const Icon(Icons.swap_horiz),
 label: const Text('CAMBIO MEZZO (VERBALE DR 31)'),
@@ -401,7 +493,8 @@ const Card(
 child: ListTile(title: Text('Nessuna manutenzione registrata')),
 )
 else
-...manutenzioni.map((m) => Card(
+...manutenzioni.map(
+(m) => Card(
 child: ListTile(
 leading: const Icon(Icons.build_circle, color: Colors.orange),
 title: Text(
@@ -410,8 +503,11 @@ title: Text(
 subtitle: Text(
 'Data: ${m['data_intervento'] ?? '-'} • Km: ${m['km'] ?? '-'}',
 ),
+trailing: const Icon(Icons.chevron_right),
+onTap: () => apriDettaglioIntervento(m),
 ),
-)),
+),
+),
 ],
 ],
 ),

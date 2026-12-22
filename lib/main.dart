@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'controller_page.dart';
 import 'mobile/aree_esterne_page.dart';
 import 'web/web_login_page.dart';
+import 'mobile/notifiche_km_service.dart';
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,6 +13,9 @@ Future<void> main() async {
     url: 'https://xuykbpjsvlcidqfoymuy.supabase.co',
     anonKey: 'sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD',
   );
+    await NotificheKmService.programmaPromemoriaGiornoUno();
+
+  NotificheKmService.programmaPromemoriaGiornoUno();
 
   runApp(const QAgentApp());
 }

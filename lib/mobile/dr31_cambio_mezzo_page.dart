@@ -1,17 +1,33 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:signature/signature.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class Dr31CambioMezzoPage extends StatefulWidget {
   final String nomeSubentrante;
-  const Dr31CambioMezzoPage({super.key, required this.nomeSubentrante});
+  final Map<String, dynamic>? verbaleEsistente;
+
+  const Dr31CambioMezzoPage({
+    super.key,
+    required this.nomeSubentrante,
+    this.verbaleEsistente,
+  });
 
   @override
   State<Dr31CambioMezzoPage> createState() => Dr31CambioMezzoPageState();
 }
 
 class Dr31CambioMezzoPageState extends State<Dr31CambioMezzoPage> {
+  static const Map<String, String> slotFoto = {
+    'frontale': 'Frontale',
+    'lato_destro': 'Lato destro',
+    'lato_sinistro': 'Lato sinistro',
+    'posteriore': 'Posteriore',
+    'vano_carico': 'Vano carico',
+    'cabina': 'Cabina',
+  };
+
   bool loading = true;
   bool salvataggio = false;
   List<Map<String, dynamic>> mezzi = [];
@@ -21,10 +37,13 @@ class Dr31CambioMezzoPageState extends State<Dr31CambioMezzoPage> {
   final usuraCtrl = TextEditingController(text: '70%');
   final noteCtrl = TextEditingController();
   final dannoStatoCtrl = TextEditingController();
+  final ImagePicker picker = ImagePicker();
 
   bool documentiPresenti = true;
   bool dotazioniPresenti = true;
   final List<Map<String, dynamic>> danni = [];
+  final Map<String, String> fotoUrlSalvate = {};
+  final Map<String, Uint8List> nuoveFotoBytes = {};
 
   final SignatureController firmaUscenteCtrl = SignatureController(
     penStrokeWidth: 2.5,
@@ -37,9 +56,29 @@ class Dr31CambioMezzoPageState extends State<Dr31CambioMezzoPage> {
     exportBackgroundColor: Colors.white,
   );
 
+  bool get inModifica => widget.verbaleEsistente != null;
+
   @override
   void initState() {
     super.initState();
+    final v = widget.verbaleEsistente;
+    if (v != null) {
+      kmCtrl.text = '${v['km'] ?? ''}';
+      usuraCtrl.text = '${v['usura_pneumatici'] ?? '70%'}';
+      noteCtrl.text = '${v['note'] ?? ''}';
+      documentiPresenti = v['documenti_presenti'] != false;
+      dotazioniPresenti = v['dotazioni_presenti'] != false;
+      if (v['danni_json'] is List) {
+        for (final item in v['danni_json']) {
+          if (item is Map) danni.add(Map<String, dynamic>.from(item));
+        }
+      }
+      if (v['foto_mezzo_json'] is Map) {
+        for (final entry in (v['foto_mezzo_json'] as Map).entries) {
+          fotoUrlSalvate['${entry.key}'] = '${entry.value}';
+        }
+      }
+    }
     caricaMezzi();
   }
 
@@ -78,9 +117,21 @@ class Dr31CambioMezzoPageState extends State<Dr31CambioMezzoPage> {
           .from('parco_automezzi')
           .select()
           .order('targa');
+      final lista = List<Map<String, dynamic>>.from(res);
+      Map<String, dynamic>? preselezionato;
+      if (inModifica) {
+        final targaVerbale = '${widget.verbaleEsistente!['targa'] ?? ''}'.trim().toUpperCase();
+        for (final m in lista) {
+          if ('${m['targa'] ?? ''}'.trim().toUpperCase() == targaVerbale) {
+            preselezionato = m;
+            break;
+          }
+        }
+      }
       if (!mounted) return;
       setState(() {
-        mezzi = List<Map<String, dynamic>>.from(res);
+        mezzi = lista;
+        mezzoSelezionato = preselezionato;
         loading = false;
       });
     } catch (e) {
@@ -92,14 +143,28 @@ class Dr31CambioMezzoPageState extends State<Dr31CambioMezzoPage> {
     }
   }
 
-  Future<String?> caricaFirmaStorage(Uint8List bytes, String prefisso, String targa) async {
-    final ts = DateTime.now().millisecondsSinceEpoch;
-    final path = 'dr31/${targa}_${prefisso}_$ts.png';
+  Future<void> scattaFoto(String chiave) async {
+    final file = await picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 75,
+      maxWidth: 1600,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() => nuoveFotoBytes[chiave] = bytes);
+  }
+
+  Future<String> caricaFileStorage(
+    Uint8List bytes,
+    String path,
+    String contentType,
+  ) async {
     final storage = Supabase.instance.client.storage.from('allegati');
     await storage.uploadBinary(
       path,
       bytes,
-      fileOptions: const FileOptions(contentType: 'image/png', upsert: true),
+      fileOptions: FileOptions(contentType: contentType, upsert: true),
     );
     return storage.getPublicUrl(path);
   }
@@ -118,7 +183,22 @@ class Dr31CambioMezzoPageState extends State<Dr31CambioMezzoPage> {
       );
       return;
     }
-    if (firmaUscenteCtrl.isEmpty || firmaSubentranteCtrl.isEmpty) {
+
+    for (final entry in slotFoto.entries) {
+      final presente =
+          nuoveFotoBytes.containsKey(entry.key) || (fotoUrlSalvate[entry.key] ?? '').isNotEmpty;
+      if (!presente) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Manca la foto obbligatoria: ${entry.value}'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!inModifica && (firmaUscenteCtrl.isEmpty || firmaSubentranteCtrl.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Servono entrambe le firme (consegnatario e subentrante)'),
@@ -132,40 +212,67 @@ class Dr31CambioMezzoPageState extends State<Dr31CambioMezzoPage> {
     try {
       final db = Supabase.instance.client;
       final targa = '${mezzo['targa'] ?? ''}'.trim().toUpperCase();
-      final uscente = leggiAssegnatario(mezzo).toUpperCase();
-      final subentrante = widget.nomeSubentrante.trim().toUpperCase();
+      final ts = DateTime.now().millisecondsSinceEpoch;
 
-      final bytesUscente = await firmaUscenteCtrl.toPngBytes();
-      final bytesSubentrante = await firmaSubentranteCtrl.toPngBytes();
+      final mappaFoto = Map<String, String>.from(fotoUrlSalvate);
+      for (final entry in nuoveFotoBytes.entries) {
+        mappaFoto[entry.key] = await caricaFileStorage(
+          entry.value,
+          'dr31/${targa}_foto_${entry.key}_$ts.jpg',
+          'image/jpeg',
+        );
+      }
 
-      final urlUscente = bytesUscente != null
-          ? await caricaFirmaStorage(bytesUscente, 'uscente', targa)
-          : null;
-      final urlSubentrante = bytesSubentrante != null
-          ? await caricaFirmaStorage(bytesSubentrante, 'subentrante', targa)
-          : null;
+      String? urlUscente = widget.verbaleEsistente?['firma_uscente_url']?.toString();
+      String? urlSubentrante = widget.verbaleEsistente?['firma_subentrante_url']?.toString();
 
-      await db.from('automezzi_dr31').insert({
-        'targa': targa,
-        'driver_uscente': uscente,
-        'driver_subentrante': subentrante,
+      if (!firmaUscenteCtrl.isEmpty) {
+        final b = await firmaUscenteCtrl.toPngBytes();
+        if (b != null) {
+          urlUscente = await caricaFileStorage(b, 'dr31/${targa}_uscente_$ts.png', 'image/png');
+        }
+      }
+      if (!firmaSubentranteCtrl.isEmpty) {
+        final b = await firmaSubentranteCtrl.toPngBytes();
+        if (b != null) {
+          urlSubentrante =
+              await caricaFileStorage(b, 'dr31/${targa}_subentrante_$ts.png', 'image/png');
+        }
+      }
+
+      final payload = {
         'km': km,
         'usura_pneumatici': usuraCtrl.text.trim(),
         'documenti_presenti': documentiPresenti,
         'dotazioni_presenti': dotazioniPresenti,
         'danni_json': danni,
+        'foto_mezzo_json': mappaFoto,
         'note': noteCtrl.text.trim(),
         'firma_uscente_url': urlUscente,
         'firma_subentrante_url': urlSubentrante,
-      });
+      };
 
-      final col = colonnaAssegnatario(mezzo);
-      await db.from('parco_automezzi').update({col: subentrante}).eq('targa', targa);
+      if (inModifica) {
+        await db.from('automezzi_dr31').update(payload).eq('id', widget.verbaleEsistente!['id']);
+      } else {
+        final uscente = leggiAssegnatario(mezzo).toUpperCase();
+        final subentrante = widget.nomeSubentrante.trim().toUpperCase();
+        await db.from('automezzi_dr31').insert({
+          'targa': targa,
+          'driver_uscente': uscente,
+          'driver_subentrante': subentrante,
+          ...payload,
+        });
+        final col = colonnaAssegnatario(mezzo);
+        await db.from('parco_automezzi').update({col: subentrante}).eq('targa', targa);
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Verbale DR 31 registrato: $targa assegnata a $subentrante'),
+          content: Text(
+            inModifica ? 'Verbale DR 31 aggiornato' : 'Verbale DR 31 registrato per $targa',
+          ),
           backgroundColor: Colors.green,
         ),
       );
@@ -186,94 +293,161 @@ class Dr31CambioMezzoPageState extends State<Dr31CambioMezzoPage> {
         title: Text(
           mezzoSelezionato == null
               ? 'Cambio Mezzo (DR 31)'
-              : 'DR 31 • ${mezzoSelezionato!['targa']}',
+              : '${inModifica ? 'Modifica DR 31' : 'DR 31'} • ${mezzoSelezionato!['targa']}',
         ),
         actions: [
-          if (mezzoSelezionato != null)
+          if (mezzoSelezionato != null && !inModifica)
             TextButton(
               onPressed: salvataggio ? null : () => setState(() => mezzoSelezionato = null),
-              child: const Text('CAMBIA TARGA'),
-            ),
-        ],
-      ),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : mezzoSelezionato == null
-              ? ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: mezzi.length,
-                  itemBuilder: (_, i) {
-                    final m = mezzi[i];
-                    final targa = '${m['targa'] ?? ''}'.trim().toUpperCase();
-                    final assegnato = leggiAssegnatario(m);
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: Colors.teal,
-                          foregroundColor: Colors.white,
-                          child: Icon(Icons.swap_horiz),
-                        ),
-                        title: Text(
-                          '$targa • Assegnata a $assegnato',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text('${m['marca'] ?? ''} ${m['modello'] ?? ''}'.trim()),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => setState(() => mezzoSelezionato = m),
-                      ),
-                    );
-                  },
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                  children: [
-                    Card(
-                      color: Colors.teal.shade50,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${mezzoSelezionato!['targa']} • ${mezzoSelezionato!['marca'] ?? ''} ${mezzoSelezionato!['modello'] ?? ''}',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                            ),
-                            Text('Consegna (uscente): ${leggiAssegnatario(mezzoSelezionato!)}'),
-                            Text('Ritira (subentrante): ${widget.nomeSubentrante}'),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: kmCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Km alla consegna *',
-                        prefixIcon: Icon(Icons.speed),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: usuraCtrl,
-                      decoration: const InputDecoration(
-                        labelText: '% Stato / Usura Pneumatici',
-                        prefixIcon: Icon(Icons.tire_repair),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SwitchListTile(
-                      title: const Text('Carta di circolazione e assicurazione presenti'),
-                      value: documentiPresenti,
-                      onChanged: (v) => setState(() => documentiPresenti = v),
+child: const Text('CAMBIA TARGA'),
+),
+],
+),
+body: loading
+? const Center(child: CircularProgressIndicator())
+: mezzoSelezionato == null
+? ListView.builder(
+padding: const EdgeInsets.all(16),
+itemCount: mezzi.length,
+itemBuilder: (_, i) {
+final m = mezzi[i];
+final targa = '${m['targa'] ?? ''}'.trim().toUpperCase();
+final assegnato = leggiAssegnatario(m);
+return Card(
+margin: const EdgeInsets.only(bottom: 10),
+child: ListTile(
+leading: const CircleAvatar(
+backgroundColor: Colors.teal,
+foregroundColor: Colors.white,
+child: Icon(Icons.swap_horiz),
+),
+title: Text(
+'$targa • Assegnata a $assegnato',
+style: const TextStyle(fontWeight: FontWeight.bold),
+),
+subtitle: Text('${m['marca'] ?? ''} ${m['modello'] ?? ''}'.trim()),
+trailing: const Icon(Icons.chevron_right),
+onTap: () => setState(() => mezzoSelezionato = m),
+),
+);
+},
+)
+: ListView(
+padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+children: [
+Card(
+color: Colors.teal.shade50,
+child: Padding(
+padding: const EdgeInsets.all(14),
+child: Column(
+crossAxisAlignment: CrossAxisAlignment.start,
+children: [
+Text(
+'${mezzoSelezionato!['targa']} • ${mezzoSelezionato!['marca'] ?? ''} ${mezzoSelezionato!['modello'] ?? ''}',
+style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+),
+Text(
+'Consegna (uscente): ${widget.verbaleEsistente?['driver_uscente'] ?? leggiAssegnatario(mezzoSelezionato!)}',
+),
+Text(
+'Ritira (subentrante): ${widget.verbaleEsistente?['driver_subentrante'] ?? widget.nomeSubentrante}',
+),
+],
+),
+),
+),
+const SizedBox(height: 14),
+TextField(
+controller: kmCtrl,
+keyboardType: TextInputType.number,
+decoration: const InputDecoration(
+labelText: 'Km alla consegna *',
+prefixIcon: Icon(Icons.speed),
+border: OutlineInputBorder(),
+),
+),
+const SizedBox(height: 12),
+TextField(
+controller: usuraCtrl,
+decoration: const InputDecoration(
+labelText: '% Stato / Usura Pneumatici',
+prefixIcon: Icon(Icons.tire_repair),
+border: OutlineInputBorder(),
+),
+),
+const SizedBox(height: 8),
+SwitchListTile(
+title: const Text('Carta di circolazione e assicurazione presenti'),
+value: documentiPresenti,
+onChanged: (v) => setState(() => documentiPresenti = v),
 ),
 SwitchListTile(
 title: const Text('Dotazioni di servizio (triangolo / gilet alta visibilità)'),
 value: dotazioniPresenti,
 onChanged: (v) => setState(() => dotazioniPresenti = v),
+),
+const Divider(height: 24),
+const Text(
+'Foto Obbligatorie del Mezzo (6 scatti)',
+style: TextStyle(fontWeight: FontWeight.bold),
+),
+const SizedBox(height: 8),
+GridView.count(
+crossAxisCount: 2,
+shrinkWrap: true,
+physics: const NeverScrollableScrollPhysics(),
+mainAxisSpacing: 8,
+crossAxisSpacing: 8,
+childAspectRatio: 1.35,
+children: slotFoto.entries.map((entry) {
+final bytes = nuoveFotoBytes[entry.key];
+final url = fotoUrlSalvate[entry.key] ?? '';
+return InkWell(
+onTap: salvataggio ? null : () => scattaFoto(entry.key),
+child: Container(
+decoration: BoxDecoration(
+border: Border.all(
+color: (bytes != null || url.isNotEmpty)
+? Colors.teal
+: Colors.grey.shade400,
+),
+borderRadius: BorderRadius.circular(8),
+),
+clipBehavior: Clip.antiAlias,
+child: Stack(
+fit: StackFit.expand,
+children: [
+if (bytes != null)
+Image.memory(bytes, fit: BoxFit.cover)
+else if (url.startsWith('http'))
+Image.network(url, fit: BoxFit.cover)
+else
+const Center(
+child: Icon(Icons.add_a_photo, color: Colors.grey, size: 30),
+),
+Positioned(
+left: 0,
+right: 0,
+bottom: 0,
+child: Container(
+color: Colors.black54,
+padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+child: Text(
+entry.value,
+textAlign: TextAlign.center,
+style: const TextStyle(
+color: Colors.white,
+fontSize: 12,
+fontWeight: FontWeight.bold,
+),
+),
+),
+),
+],
+),
+),
+);
+}).toList(),
 ),
 const Divider(height: 24),
 const Text(
@@ -328,10 +502,12 @@ border: OutlineInputBorder(),
 const SizedBox(height: 18),
 Row(
 children: [
-const Expanded(
+Expanded(
 child: Text(
-'Firma Conducente Uscente (chi consegna) *',
-style: TextStyle(fontWeight: FontWeight.bold),
+inModifica
+? 'Nuova firma uscente (lascia vuoto per mantenere)'
+: 'Firma Conducente Uscente (chi consegna) *',
+style: const TextStyle(fontWeight: FontWeight.bold),
 ),
 ),
 TextButton(
@@ -348,10 +524,12 @@ child: Signature(controller: firmaUscenteCtrl, backgroundColor: Colors.white),
 const SizedBox(height: 16),
 Row(
 children: [
-const Expanded(
+Expanded(
 child: Text(
-'Firma Conducente Subentrante (chi ritira) *',
-style: TextStyle(fontWeight: FontWeight.bold),
+inModifica
+? 'Nuova firma subentrante (lascia vuoto per mantenere)'
+: 'Firma Conducente Subentrante (chi ritira) *',
+style: const TextStyle(fontWeight: FontWeight.bold),
 ),
 ),
 TextButton(
@@ -377,7 +555,11 @@ padding: const EdgeInsets.all(16),
 onPressed: salvataggio ? null : salvaVerbaleDr31,
 icon: const Icon(Icons.verified),
 label: Text(
-salvataggio ? 'SALVATAGGIO...' : 'CONFERMA CAMBIO MEZZO (DR 31)',
+salvataggio
+? 'SALVATAGGIO...'
+: inModifica
+? 'SALVA MODIFICHE DR 31'
+: 'CONFERMA CAMBIO MEZZO (DR 31)',
 ),
 ),
 ],
