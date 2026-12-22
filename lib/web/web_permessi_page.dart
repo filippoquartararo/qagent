@@ -327,41 +327,57 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
                       }
                       setDialogState(() => salvataggio = true);
                       try {
-                        final res = await Supabase.instance.client.functions.invoke(
+                        final db = Supabase.instance.client;
+                        final vecchioId = utente['id'];
+                        final datiSalvati = {
+                          'nome_completo': utente['nome_completo'],
+                          'mansione': utente['mansione'],
+                          'comparto': utente['comparto'],
+                          'telefono': utente['telefono'],
+                          'email_aziendale': email,
+                          'is_super_admin': utente['is_super_admin'] == true,
+                        };
+
+                        // Rimuove la riga solo-anagrafica per evitare id duplicati
+                        await db.from('utenti_autorizzazioni').delete().eq('id', vecchioId);
+
+                        final res = await db.functions.invoke(
                           'crea-utente-web',
                           body: {
                             'email': email,
                             'password': pass,
-                            'datiUtente': {
-'id': utente['id'],
-'nome_completo': utente['nome_completo'],
-'mansione': utente['mansione'],
-'comparto': utente['comparto'],
-'telefono': utente['telefono'],
-'email_aziendale': email,
-'is_super_admin': utente['is_super_admin'] == true,
-},
-},
-);
-final data = res.data;
-if (res.status != 200 || (data is Map && data['error'] != null)) {
-throw Exception(data is Map ? data['error'] : 'Errore ${res.status}');
-}
-await Supabase.instance.client.from('utenti_autorizzazioni').update({
-'email': email,
-'email_aziendale': email,
-tipoAccesso: true,
-}).eq('id', utente['id']);
-if (!mounted) return;
-Navigator.pop(ctx);
-ScaffoldMessenger.of(this.context).showSnackBar(
-const SnackBar(
-content: Text('Credenziali attivate con successo!'),
-backgroundColor: Colors.green,
-),
-);
-caricaDati();
-} catch (e) {
+                            'datiUtente': datiSalvati,
+                          },
+                        );
+                        final data = res.data;
+                        if (res.status != 200 || (data is Map && data['error'] != null)) {
+                          // Se qualcosa va storto, ripristina la riga anagrafica
+                          await db.from('utenti_autorizzazioni').insert({
+                            'id': vecchioId,
+                            ...datiSalvati,
+                          });
+                          throw Exception(data is Map ? data['error'] : 'Errore ${res.status}');
+                        }
+                        await db.from('utenti_autorizzazioni').update({
+                          'email': email,
+                          'email_aziendale': email,
+                          'comparto': utente['comparto'],
+                          'mansione': utente['mansione'],
+                          'telefono': utente['telefono'],
+                          tipoAccesso: true,
+                        }).eq('email', email);
+
+                        if (!mounted) return;
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Credenziali attivate con successo!'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                        caricaDati();
+                      } catch (e) {
+
 setDialogState(() => salvataggio = false);
 if (!mounted) return;
 ScaffoldMessenger.of(this.context).showSnackBar(
