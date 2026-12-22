@@ -8,6 +8,8 @@ import 'web_permessi_page.dart';
 import 'web_sezioni_extra.dart';
 import 'web_controlli_nc_page.dart';
 import 'web_parco_mezzi_page.dart';
+import 'web_dr31_archivio_page.dart';
+
 
 class WebPortalPage extends StatefulWidget {
   final Map<String, dynamic> profiloUtente;
@@ -261,6 +263,12 @@ icona: Icons.fact_check_outlined,
 titolo: 'Verbali Controllo App',
 codice: 'mezzi_verbali',
 isSottoVoce: true),
+voceMenu(
+    icona: Icons.swap_horiz,
+    titolo: 'Archivio DR 31',
+    codice: 'mezzi_dr31',
+    isSottoVoce: true),
+
 ],
 )
 : voceMenu(
@@ -362,6 +370,8 @@ child: CoperturaControlli2026Web(),
 padding: EdgeInsets.all(20),
 child: RegiaDomandeWeb(),
 )
+: sezione == 'mezzi_dr31'
+    ? const WebDr31ArchivioPage()
 : sezione == 'mezzi_verbali'
 ? buildTabellaAutomezzi()
 : sezione.startsWith('mezzi_')
