@@ -24,14 +24,23 @@ class SezioneGenericaWeb extends StatefulWidget {
 }
 
 class SezioneGenericaWebState extends State<SezioneGenericaWeb> {
-  List<Map<String, dynamic>> righe = List.empty();
+  List<Map<String, dynamic>> righe = [];
   String filtro = '';
   bool loading = true;
+  final ScrollController scrollOrizzontale = ScrollController();
+  final ScrollController scrollVerticale = ScrollController();
 
   @override
   void initState() {
     super.initState();
     carica();
+  }
+
+  @override
+  void dispose() {
+    scrollOrizzontale.dispose();
+    scrollVerticale.dispose();
+    super.dispose();
   }
 
   @override
@@ -46,12 +55,12 @@ class SezioneGenericaWebState extends State<SezioneGenericaWeb> {
         .from(widget.tabella)
         .select()
         .order('id', ascending: false);
+    if (!mounted) return;
     setState(() {
       righe = List<Map<String, dynamic>>.from(res);
       loading = false;
     });
   }
-
   List<Map<String, dynamic>> get filtrate {
     if (filtro.trim().isEmpty) return righe;
     final q = filtro.toLowerCase();
@@ -69,6 +78,14 @@ class SezioneGenericaWebState extends State<SezioneGenericaWeb> {
     );
   }
 
+  void spostaOrizzontale(double delta) {
+    if (!scrollOrizzontale.hasClients) return;
+    final target = (scrollOrizzontale.offset + delta)
+        .clamp(0.0, scrollOrizzontale.position.maxScrollExtent);
+    scrollOrizzontale.animateTo(target,
+        duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+  }
+
   void apriDettaglio(Map<String, dynamic> item) {
     showDialog(
       context: context,
@@ -82,23 +99,23 @@ class SezioneGenericaWebState extends State<SezioneGenericaWeb> {
               children: item.entries.map((e) {
                 final val = '${e.value ?? '-'}';
                 if (e.key.contains('url') && val.contains('http')) {
-                  final links = val.split('\n').where((u) => u.startsWith('http'));
+                  final links = val.split(RegExp(r'[\n,]')).where((u) => u.trim().startsWith('http'));
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: List.of({
+                    children: [
                       Text('${e.key}:', style: const TextStyle(fontWeight: FontWeight.bold)),
                       ...links.map((u) => Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: InkWell(
-  onTap: () => apriFotoIngrandita(context, u.trim(), '${widget.titolo} #${item['id']}'),
-  child: Tooltip(
-    message: 'Clicca per ingrandire',
-    child: Image.network(u.trim(), height: 140),
-  ),
-),
-
+                              onTap: () => apriFotoIngrandita(
+                                  context, u.trim(), '${widget.titolo} #${item['id']}'),
+                              child: Tooltip(
+                                message: 'Clicca per ingrandire',
+                                child: Image.network(u.trim(), height: 140),
+                              ),
+                            ),
                           )),
-                    }),
+                    ],
                   );
                 }
                 return Padding(
@@ -109,11 +126,32 @@ class SezioneGenericaWebState extends State<SezioneGenericaWeb> {
             ),
           ),
         ),
-        actions: List.of({
+        actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('CHIUDI'))
-        }),
+        ],
       ),
     );
+  }
+  Future<void> confermaElimina(dynamic id) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Conferma Eliminazione'),
+        content: Text('Vuoi eliminare definitivamente il record #$id?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ANNULLA')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('ELIMINA'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await Supabase.instance.client.from(widget.tabella).delete().eq('id', id);
+      carica();
+    }
   }
 
   @override
@@ -122,9 +160,9 @@ class SezioneGenericaWebState extends State<SezioneGenericaWeb> {
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: List.of({
+        children: [
           Row(
-            children: List.of({
+            children: [
               Text('${widget.titolo} (${filtrate.length})',
                   style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const SizedBox(width: 16),
@@ -139,58 +177,77 @@ class SezioneGenericaWebState extends State<SezioneGenericaWeb> {
                   onChanged: (v) => setState(() => filtro = v),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Scorri tabella a sinistra',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => spostaOrizzontale(-350),
+              ),
+              IconButton(
+                tooltip: 'Scorri tabella a destra',
+                icon: const Icon(Icons.arrow_forward),
+                onPressed: () => spostaOrizzontale(350),
+              ),
+              const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: esportaCsv,
                 icon: const Icon(Icons.download),
                 label: const Text('ESPORTA EXCEL (CSV)'),
               ),
               IconButton(icon: const Icon(Icons.refresh), onPressed: carica),
-            }),
+            ],
           ),
           const SizedBox(height: 16),
           Expanded(
             child: loading
                 ? const Center(child: CircularProgressIndicator())
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+                : Scrollbar(
+                    controller: scrollOrizzontale,
+                    thumbVisibility: true,
+                    trackVisibility: true,
                     child: SingleChildScrollView(
-                      child: DataTable(
-                        headingRowColor: WidgetStateProperty.all(Colors.indigo.shade50),
-                        columns: List.of({
-                          ...widget.colonne.map((c) => DataColumn(label: Text(c.toUpperCase()))),
-                          const DataColumn(label: Text('AZIONI')),
-                        }),
-                        rows: filtrate.map((r) {
-                          return DataRow(
-                            cells: List.of({
-                              ...widget.colonne.map((c) => DataCell(Text('${r[c] ?? '-'}'))),
-                              DataCell(Row(
-                                children: List.of({
-                                  TextButton(
-                                      onPressed: () => apriDettaglio(r),
-                                      child: const Text('Dettagli & Foto/Firme')),
-                                  if (widget.isSuperAdmin)
-                                    IconButton(
-                                      icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                                      onPressed: () async {
-                                        await Supabase.instance.client
-                                            .from(widget.tabella)
-                                            .delete()
-                                            .eq('id', r['id']);
-                                        carica();
-                                      },
-                                    ),
-                                }),
-                              )),
-                            }),
-                          );
-                        }).toList(),
+                      controller: scrollOrizzontale,
+                      scrollDirection: Axis.horizontal,
+                      child: Scrollbar(
+                        controller: scrollVerticale,
+                        thumbVisibility: true,
+                        child: SingleChildScrollView(
+                          controller: scrollVerticale,
+                          child: DataTable(
+                            headingRowColor: WidgetStateProperty.all(Colors.indigo.shade50),
+                            columns: [
+                              ...widget.colonne.map((c) => DataColumn(label: Text(c.toUpperCase()))),
+                              const DataColumn(label: Text('AZIONI')),
+                            ],
+                            rows: filtrate.map((r) {
+                              return DataRow(
+                                cells: [
+                                  ...widget.colonne.map((c) => DataCell(Text('${r[c] ?? '-'}'))),
+                                  DataCell(Row(
+                                    children: [
+                                      TextButton.icon(
+                                        onPressed: () => apriDettaglio(r),
+                                        icon: const Icon(Icons.visibility, size: 18),
+                                        label: const Text('Dettagli & Foto/Firme'),
+                                      ),
+                                      if (widget.isSuperAdmin)
+                                        IconButton(
+                                          tooltip: 'Elimina record',
+                                          icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+                                          onPressed: () => confermaElimina(r['id']),
+                                        ),
+                                    ],
+                                  )),
+                                ],
+                              );
+                            }).toList(),
+                          ),
+                        ),
                       ),
                     ),
                   ),
           ),
-        }),
+        ],
       ),
     );
   }
