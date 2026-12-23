@@ -138,6 +138,10 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
     final noteCtrl = TextEditingController(text: '${esistente?['note'] ?? ''}');
 
     DateTime? scadRent = DateTime.tryParse('${esistente?['scadenza_rent'] ?? ''}');
+    DateTime? scadAss = DateTime.tryParse('${esistente?['scadenza_assicurazione'] ?? ''}');
+    DateTime? scadBollo = DateTime.tryParse('${esistente?['scadenza_bollo'] ?? ''}');
+    DateTime? scadRev = DateTime.tryParse('${esistente?['scadenza_revisione'] ?? ''}');
+
     String alimentazione = '${esistente?['alimentazione'] ?? 'Diesel'}';
     String proprieta = '${esistente?['proprieta'] ?? 'ACQUISTO'}';
     if (proprieta == 'R.G.I.') proprieta = 'ACQUISTO';
@@ -156,15 +160,29 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
       'FILIALE DI SALERNO',
       'FILIALE DI CAMPOBASSO',
       'FILIALE DI ROMA',
-            ...utenti
+      ...utenti
           .map((u) => '${u['nome_completo'] ?? ''}'.trim().toUpperCase())
           .where((n) => n.isNotEmpty),
-
     }.toList();
+
+    String testoData(DateTime? d) {
+      if (d == null) return 'Seleziona data';
+      return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    }
+
+    Future<DateTime?> scegliData(BuildContext ctx, DateTime? iniziale) {
+      return showDatePicker(
+        context: ctx,
+        initialDate: iniziale ?? DateTime.now(),
+        firstDate: DateTime(2015),
+        lastDate: DateTime(2040),
+      );
+    }
+
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setD) => AlertDialog(
           title: Text(isEdit ? 'Modifica Mezzo ${esistente['targa']}' : 'Nuovo Automezzo'),
           content: SizedBox(
             width: 680,
@@ -179,7 +197,9 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
                           controller: targaCtrl,
                           enabled: !isEdit,
                           decoration: const InputDecoration(
-                              labelText: 'Targa *', border: OutlineInputBorder()),
+                            labelText: 'Targa *',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -187,7 +207,9 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
                         child: TextField(
                           controller: marcaCtrl,
                           decoration: const InputDecoration(
-                              labelText: 'Marca', border: OutlineInputBorder()),
+                            labelText: 'Marca',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -195,7 +217,9 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
                         child: TextField(
                           controller: modelloCtrl,
                           decoration: const InputDecoration(
-                              labelText: 'Modello', border: OutlineInputBorder()),
+                            labelText: 'Modello',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                     ],
@@ -210,12 +234,13 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
                               ? utilizzatoreSel
                               : opzioniUtenti.first,
                           decoration: const InputDecoration(
-                              labelText: 'Utilizzatore / Driver (Storico automatico)',
-                              border: OutlineInputBorder()),
+                            labelText: 'Utilizzatore / Driver (Storico automatico)',
+                            border: OutlineInputBorder(),
+                          ),
                           items: opzioniUtenti
                               .map((u) => DropdownMenuItem(value: u, child: Text(u)))
                               .toList(),
-                          onChanged: (v) => setD(() => utilizzatoreSel = v ?? ''),
+                          onChanged: (String? v) => setD(() => utilizzatoreSel = v ?? ''),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -223,7 +248,9 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
                         child: TextField(
                           controller: filialeCtrl,
                           decoration: const InputDecoration(
-                              labelText: 'Filiale', border: OutlineInputBorder()),
+                            labelText: 'Filiale',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                     ],
@@ -239,16 +266,20 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
                               ? alimentazione
                               : 'Diesel',
                           decoration: const InputDecoration(
-                              labelText: 'Alimentazione', border: OutlineInputBorder()),
+                            labelText: 'Alimentazione',
+                            border: OutlineInputBorder(),
+                          ),
                           items: const [
                             DropdownMenuItem(value: 'Diesel', child: Text('Diesel')),
                             DropdownMenuItem(value: 'Benzina/Gas', child: Text('Benzina/Gas')),
                             DropdownMenuItem(
-                                value: 'Benzina/Metano', child: Text('Benzina/Metano')),
+                              value: 'Benzina/Metano',
+                              child: Text('Benzina/Metano'),
+                            ),
                             DropdownMenuItem(value: 'Elettrico', child: Text('Elettrico')),
                             DropdownMenuItem(value: 'Ibrido', child: Text('Ibrido')),
                           ],
-                          onChanged: (v) => setD(() => alimentazione = v ?? 'Diesel'),
+                          onChanged: (String? v) => setD(() => alimentazione = v ?? 'Diesel'),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -259,13 +290,15 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
                               ? proprieta
                               : 'ACQUISTO',
                           decoration: const InputDecoration(
-                              labelText: 'Contratto / Proprietà', border: OutlineInputBorder()),
+                            labelText: 'Contratto / Proprietà',
+                            border: OutlineInputBorder(),
+                          ),
                           items: const [
                             DropdownMenuItem(value: 'ACQUISTO', child: Text('Acquisto (R.G.I.)')),
                             DropdownMenuItem(value: 'LEASING', child: Text('Leasing')),
                             DropdownMenuItem(value: 'RENT', child: Text('Rent / Noleggio L.T.')),
                           ],
-                          onChanged: (v) => setD(() => proprieta = v ?? 'ACQUISTO'),
+                          onChanged: (String? v) => setD(() => proprieta = v ?? 'ACQUISTO'),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -274,103 +307,163 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
                           controller: kmCtrl,
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
-                              labelText: 'Km Attuali', border: OutlineInputBorder()),
+                            labelText: 'Km Attuali',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  if (proprieta == 'RENT' || proprieta == 'LEASING') ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: kmRentCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                                labelText: 'Km Contrattuali Rent/Leasing',
-                                border: OutlineInputBorder()),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: mesiRentCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                                labelText: 'Durata (Mesi)', border: OutlineInputBorder()),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () async {
-                              final scelta = await showDatePicker(
-                                context: ctx,
-                                initialDate:
-                                    scadRent ?? DateTime.now().add(const Duration(days: 365)),
-                                firstDate: DateTime(2020),
-                                lastDate: DateTime(2035),
-                              );
-                              if (scelta != null) setD(() => scadRent = scelta);
-                            },
-                            child: InputDecorator(
-                              decoration: const InputDecoration(
-                                  labelText: 'Scadenza Contratto', border: OutlineInputBorder()),
-                              child: Text(scadRent == null
-                                  ? 'Seleziona data'
-                                  : '${scadRent!.day.toString().padLeft(2, '0')}/${scadRent!.month.toString().padLeft(2, '0')}/${scadRent!.year}'),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          controller: dkvCtrl,
-                          decoration: const InputDecoration(
-                              labelText: 'Carta Carburante DKV', border: OutlineInputBorder()),
+                        child: InkWell(
+                          onTap: () async {
+                            final scelta = await scegliData(ctx, scadAss);
+                            if (scelta != null) setD(() => scadAss = scelta);
+                          },
+                          child: InputDecorator(
+                            decoration: const InputDecoration(
+                              labelText: 'Scad. Assicurazione',
+                              border: OutlineInputBorder(),
+                              suffixIcon: Icon(Icons.calendar_today, size: 18),
+                            ),
+                            child: Text(testoData(scadAss)),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: TextField(
-                          controller: telepassCtrl,
-                          decoration: const InputDecoration(
-                              labelText: 'Telepass', border: OutlineInputBorder()),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: noteCtrl,
-                    decoration:
-                        const InputDecoration(labelText: 'Note', border: OutlineInputBorder()),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ANNULLA')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('SALVA')),
-          ],
-        ),
-      ),
-    );
-
-    if (ok != true) return;
-    final targa = targaCtrl.text.trim().toUpperCase().replaceAll(' ', '');
-    if (targa.isEmpty) return;
-
-    final kmNuovi = int.tryParse(kmCtrl.text.trim()) ?? 0;
-    final mansioneAuto = mansionePerUtente(utilizzatoreSel);
-    final payload = {
+                        child: InkWell(
+onTap: () async {
+final scelta = await scegliData(ctx, scadBollo);
+if (scelta != null) setD(() => scadBollo = scelta);
+},
+child: InputDecorator(
+decoration: const InputDecoration(
+labelText: 'Scad. Bollo',
+border: OutlineInputBorder(),
+suffixIcon: Icon(Icons.calendar_today, size: 18),
+),
+child: Text(testoData(scadBollo)),
+),
+),
+),
+const SizedBox(width: 10),
+Expanded(
+child: InkWell(
+onTap: () async {
+final scelta = await scegliData(ctx, scadRev);
+if (scelta != null) setD(() => scadRev = scelta);
+},
+child: InputDecorator(
+decoration: const InputDecoration(
+labelText: 'Scad. Revisione',
+border: OutlineInputBorder(),
+suffixIcon: Icon(Icons.calendar_today, size: 18),
+),
+child: Text(testoData(scadRev)),
+),
+),
+),
+],
+),
+if (proprieta == 'RENT' || proprieta == 'LEASING') ...[
+const SizedBox(height: 10),
+Row(
+children: [
+Expanded(
+child: TextField(
+controller: kmRentCtrl,
+keyboardType: TextInputType.number,
+decoration: const InputDecoration(
+labelText: 'Km Contrattuali Rent',
+border: OutlineInputBorder(),
+),
+),
+),
+const SizedBox(width: 10),
+Expanded(
+child: TextField(
+controller: mesiRentCtrl,
+keyboardType: TextInputType.number,
+decoration: const InputDecoration(
+labelText: 'Durata Mesi Rent',
+border: OutlineInputBorder(),
+),
+),
+),
+const SizedBox(width: 10),
+Expanded(
+child: InkWell(
+onTap: () async {
+final scelta = await scegliData(ctx, scadRent);
+if (scelta != null) setD(() => scadRent = scelta);
+},
+child: InputDecorator(
+decoration: const InputDecoration(
+labelText: 'Scadenza Rent',
+border: OutlineInputBorder(),
+suffixIcon: Icon(Icons.calendar_today, size: 18),
+),
+child: Text(testoData(scadRent)),
+),
+),
+),
+],
+),
+],
+const SizedBox(height: 10),
+Row(
+children: [
+Expanded(
+child: TextField(
+controller: dkvCtrl,
+decoration: const InputDecoration(
+labelText: 'Carta Carburante DKV',
+border: OutlineInputBorder(),
+),
+),
+),
+const SizedBox(width: 10),
+Expanded(
+child: TextField(
+controller: telepassCtrl,
+decoration: const InputDecoration(
+labelText: 'Telepass',
+border: OutlineInputBorder(),
+),
+),
+),
+],
+),
+const SizedBox(height: 10),
+TextField(
+controller: noteCtrl,
+maxLines: 2,
+decoration: const InputDecoration(
+labelText: 'Note',
+border: OutlineInputBorder(),
+),
+),
+],
+),
+),
+),
+actions: [
+TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ANNULLA')),
+FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('SALVA')),
+],
+),
+),
+);
+if (ok != true) return;
+final targa = targaCtrl.text.trim().toUpperCase();
+if (targa.isEmpty) return;
+final kmNuovi = int.tryParse(kmCtrl.text.trim()) ?? 0;
+final mansioneAuto = mansionePerUtente(utilizzatoreSel);
+final payload = {
 'targa': targa,
 'marca': marcaCtrl.text.trim().toUpperCase(),
 'modello': modelloCtrl.text.trim().toUpperCase(),
@@ -383,6 +476,9 @@ if (mansioneAuto.isNotEmpty) 'mansione': mansioneAuto,
 'km_contrattuali_rent': int.tryParse(kmRentCtrl.text.trim()) ?? 0,
 'durata_mesi_rent': int.tryParse(mesiRentCtrl.text.trim()) ?? 48,
 'scadenza_rent': scadRent?.toIso8601String().split('T').first,
+'scadenza_assicurazione': scadAss?.toIso8601String().split('T').first,
+'scadenza_bollo': scadBollo?.toIso8601String().split('T').first,
+'scadenza_revisione': scadRev?.toIso8601String().split('T').first,
 'carta_carburante': dkvCtrl.text.trim(),
 'telepass': telepassCtrl.text.trim(),
 'note': noteCtrl.text.trim(),
