@@ -156,7 +156,7 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
       'FILIALE DI SALERNO',
       'FILIALE DI CAMPOBASSO',
       'FILIALE DI ROMA',
-            ...soloDriver
+            ...utenti
           .map((u) => '${u['nome_completo'] ?? ''}'.trim().toUpperCase())
           .where((n) => n.isNotEmpty),
 
@@ -650,10 +650,11 @@ Future<void> apriDialogRilevazioneMensile() async {
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: TabellaFissaWeb(
+                    child: TabellaFissaWeb(
             colonne: const [
               ColonnaTabella(titolo: 'TARGA', larghezza: 95, chiaveSort: 'targa'),
-              ColonnaTabella(titolo: 'MEZZO', larghezza: 155, chiaveSort: 'modello'),
+              ColonnaTabella(titolo: 'MARCA', larghezza: 120, chiaveSort: 'marca'),
+              ColonnaTabella(titolo: 'MODELLO', larghezza: 145, chiaveSort: 'modello'),
               ColonnaTabella(titolo: 'ALIM.', larghezza: 105, chiaveSort: 'alimentazione'),
               ColonnaTabella(titolo: 'FORMULA', larghezza: 95, chiaveSort: 'proprieta'),
               ColonnaTabella(titolo: 'DRIVER ATTUALE', larghezza: 195, chiaveSort: 'utilizzatore'),
@@ -671,8 +672,8 @@ Future<void> apriDialogRilevazioneMensile() async {
             buildCelle: (m) => [
               Text('${m['targa']}',
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-              Text('${m['marca'] ?? ''} ${m['modello'] ?? ''}',
-                  style: const TextStyle(fontSize: 12)),
+              Text('${m['marca'] ?? '-'}', style: const TextStyle(fontSize: 12)),
+              Text('${m['modello'] ?? '-'}', style: const TextStyle(fontSize: 12)),
               Text('${m['alimentazione'] ?? '-'}', style: const TextStyle(fontSize: 12)),
               Text('${m['proprieta'] == 'R.G.I.' ? 'ACQUISTO' : m['proprieta']}',
                   style: const TextStyle(fontSize: 12)),
@@ -694,6 +695,7 @@ Future<void> apriDialogRilevazioneMensile() async {
       ],
     );
   }
+
 
   Widget buildTabAssegnazioni() {
     final filtrati = storico.where((s) {
