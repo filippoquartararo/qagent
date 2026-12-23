@@ -14,15 +14,27 @@ class MioAutomezzoPage extends StatefulWidget {
 class MioAutomezzoPageState extends State<MioAutomezzoPage> {
   bool loading = true;
   bool invioKm = false;
-  Map<String, dynamic>? veicolo;
+  List<Map<String, dynamic>> mieiVeicoli = [];
+  String? targaSelezionata;
   List<Map<String, dynamic>> manutenzioni = [];
   List<Map<String, dynamic>> rilevazioni = [];
+  Set<String> targheConKmPeriodo = {};
   final kmCtrl = TextEditingController();
+
+  Map<String, dynamic>? get veicolo {
+    if (mieiVeicoli.isEmpty) return null;
+    for (final m in mieiVeicoli) {
+      if ('${m['targa'] ?? ''}'.trim().toUpperCase() == targaSelezionata) {
+        return m;
+      }
+    }
+    return mieiVeicoli.first;
+  }
 
   @override
   void initState() {
     super.initState();
-    caricaDatiVeicolo();
+    caricaDatiVeicoli();
   }
 
   @override
@@ -48,67 +60,107 @@ class MioAutomezzoPageState extends State<MioAutomezzoPage> {
     return rilevazioni.any((r) => r['anno'] == rif.anno && r['mese'] == rif.mese);
   }
 
-  Future<void> caricaDatiVeicolo() async {
+  Future<void> caricaDatiVeicoli({bool mostraPopupSeMancano = true}) async {
     setState(() => loading = true);
     try {
       final db = Supabase.instance.client;
       final nome = widget.nomeOperatore.trim().toUpperCase();
-      final resMezzi = await db.from('parco_automezzi').select();
+      final resMezzi = await db.from('parco_automezzi').select().order('targa');
       final listaMezzi = List<Map<String, dynamic>>.from(resMezzi);
 
-      Map<String, dynamic>? trovato;
+      final trovati = <Map<String, dynamic>>[];
       for (final m in listaMezzi) {
         final u1 = '${m['utilizzatore'] ?? ''}'.trim().toUpperCase();
         final u2 = '${m['assegnatario'] ?? ''}'.trim().toUpperCase();
         final u3 = '${m['driver'] ?? ''}'.trim().toUpperCase();
         if (u1 == nome || u2 == nome || u3 == nome) {
-          trovato = m;
-          break;
+          trovati.add(m);
         }
       }
 
-      if (trovato != null) {
-        final targa = '${trovato['targa'] ?? ''}'.trim().toUpperCase();
-        final resMan = await db
+      String? targaAttiva = targaSelezionata;
+      final targheTrovate =
+          trovati.map((m) => '${m['targa'] ?? ''}'.trim().toUpperCase()).toList();
+      if (targaAttiva == null || !targheTrovate.contains(targaAttiva)) {
+        targaAttiva = targheTrovate.isNotEmpty ? targheTrovate.first : null;
+      }
+
+      final oggi = DateTime.now();
+      final rif = periodoRiferimento(oggi);
+      final inviate = <String>{};
+
+      for (final t in targheTrovate) {
+        final ok = await db
+            .from('automezzi_rilevazioni_mensili')
+            .select('id')
+            .eq('targa', t)
+            .eq('anno', rif.anno)
+            .eq('mese', rif.mese)
+            .maybeSingle();
+        if (ok != null) inviate.add(t);
+      }
+
+      List<Map<String, dynamic>> resMan = [];
+      List<Map<String, dynamic>> resRil = [];
+      if (targaAttiva != null) {
+        final mData = await db
             .from('automezzi_manutenzioni')
             .select()
-            .eq('targa', targa)
+            .eq('targa', targaAttiva)
             .order('data_intervento', ascending: false)
             .limit(30);
-        final resRil = await db
+        final rData = await db
             .from('automezzi_rilevazioni_mensili')
             .select()
-            .eq('targa', targa)
+            .eq('targa', targaAttiva)
             .order('anno', ascending: false)
             .order('mese', ascending: false)
             .limit(12);
-
-        manutenzioni = List<Map<String, dynamic>>.from(resMan);
-        rilevazioni = List<Map<String, dynamic>>.from(resRil);
-      } else {
-        manutenzioni = [];
-        rilevazioni = [];
+        resMan = List<Map<String, dynamic>>.from(mData);
+        resRil = List<Map<String, dynamic>>.from(rData);
       }
 
       if (!mounted) return;
       setState(() {
-        veicolo = trovato;
+        mieiVeicoli = trovati;
+        targaSelezionata = targaAttiva;
+        targheConKmPeriodo = inviate;
+        manutenzioni = resMan;
+        rilevazioni = resRil;
         loading = false;
       });
 
-      final oggi = DateTime.now();
-      if (trovato != null && isFinestraKmValida(oggi) && !kmPeriodoGiaInseriti(oggi)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) mostraPopupPromemoriaKm(trovato!, oggi);
-        });
+      if (mostraPopupSeMancano && isFinestraKmValida(oggi)) {
+        Map<String, dynamic>? mezzoSenzaKm;
+        for (final m in trovati) {
+          final t = '${m['targa'] ?? ''}'.trim().toUpperCase();
+          if (!inviate.contains(t)) {
+            mezzoSenzaKm = m;
+            break;
+          }
+        }
+        if (mezzoSenzaKm != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) mostraPopupPromemoriaKm(mezzoSenzaKm!, oggi);
+          });
+        }
       }
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Errore caricamento veicolo: $e'), backgroundColor: Colors.red),
+        SnackBar(content: Text('Errore caricamento veicoli: $e'), backgroundColor: Colors.red),
       );
     }
+  }
+
+  Future<void> cambiaTargaSelezionata(String nuovaTarga) async {
+    if (nuovaTarga == targaSelezionata) return;
+    setState(() {
+      targaSelezionata = nuovaTarga;
+      kmCtrl.clear();
+    });
+    await caricaDatiVeicoli(mostraPopupSeMancano: false);
   }
 
   String formattaValore(String chiave, dynamic grezzo) {
@@ -229,49 +281,49 @@ class MioAutomezzoPageState extends State<MioAutomezzoPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Targa ${mezzo['targa']}: inserisci i chilometri del mese ${rif.mese}/${rif.anno}. Il promemoria resterà attivo finché non invii il dato.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: popupKmCtrl,
-                keyboardType: TextInputType.number,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Chilometri attuali sul cruscotto *',
-                  prefixIcon: Icon(Icons.speed),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: salvataggio ? null : () => Navigator.pop(ctx),
-              child: const Text('RICORDAMELO DOPO'),
-            ),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.teal),
-              onPressed: salvataggio
-                  ? null
-                  : () async {
-                      final km = int.tryParse(popupKmCtrl.text.trim().replaceAll('.', ''));
-                      if (km == null || km <= 0) {
-                        ScaffoldMessenger.of(this.context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Inserisci un valore chilometri valido'),
-                            backgroundColor: Colors.orange,
-                          ),
-                        );
-                        return;
-                      }
-                      setDialogState(() => salvataggio = true);
-                      final ok = await salvaRilevazioneSuDb(mezzo, km, rif.mese, rif.anno);
+children: [
+Text(
+'Targa ${mezzo['targa']} (${'${mezzo['marca'] ?? ''} ${mezzo['modello'] ?? ''}'.trim()}): inserisci i chilometri del mese ${rif.mese}/${rif.anno}. Il promemoria resterà attivo finché non invii il dato.',
+),
+const SizedBox(height: 12),
+TextField(
+controller: popupKmCtrl,
+keyboardType: TextInputType.number,
+autofocus: true,
+decoration: const InputDecoration(
+labelText: 'Chilometri attuali sul cruscotto *',
+prefixIcon: Icon(Icons.speed),
+border: OutlineInputBorder(),
+),
+),
+],
+),
+actions: [
+TextButton(
+onPressed: salvataggio ? null : () => Navigator.pop(ctx),
+child: const Text('RICORDAMELO DOPO'),
+),
+FilledButton.icon(
+style: FilledButton.styleFrom(backgroundColor: Colors.teal),
+onPressed: salvataggio
+? null
+: () async {
+final km = int.tryParse(popupKmCtrl.text.trim().replaceAll('.', ''));
+if (km == null || km <= 0) {
+ScaffoldMessenger.of(this.context).showSnackBar(
+const SnackBar(
+content: Text('Inserisci un valore chilometri valido'),
+backgroundColor: Colors.orange,
+),
+);
+return;
+}
+setDialogState(() => salvataggio = true);
+final ok = await salvaRilevazioneSuDb(mezzo, km, rif.mese, rif.anno);
 if (!mounted) return;
 if (ok) {
 Navigator.pop(ctx);
-caricaDatiVeicolo();
+caricaDatiVeicoli();
 } else {
 setDialogState(() => salvataggio = false);
 }
@@ -301,7 +353,7 @@ await Supabase.instance.client.from('automezzi_rilevazioni_mensili').insert({
 if (!mounted) return true;
 ScaffoldMessenger.of(context).showSnackBar(
 SnackBar(
-content: Text('Km validati e salvati per il periodo $meseRif/$annoRif!'),
+content: Text('Km salvati per ${mezzo['targa']} ($meseRif/$annoRif)!'),
 backgroundColor: Colors.green,
 ),
 );
@@ -347,7 +399,7 @@ final ok = await salvaRilevazioneSuDb(mezzo, km, rif.mese, rif.anno);
 if (mounted) setState(() => invioKm = false);
 if (ok) {
 kmCtrl.clear();
-caricaDatiVeicolo();
+caricaDatiVeicoli();
 }
 }
 @override
@@ -355,12 +407,15 @@ Widget build(BuildContext context) {
 final oggi = DateTime.now();
 final finestraAperta = isFinestraKmValida(oggi);
 final giaInviati = kmPeriodoGiaInseriti(oggi);
+final mezzoAttuale = veicolo;
 return Scaffold(
-appBar: AppBar(title: const Text('Il Mio Automezzo')),
+appBar: AppBar(
+title: Text(mieiVeicoli.length > 1 ? 'I Miei Automezzi' : 'Il Mio Automezzo'),
+),
 body: loading
 ? const Center(child: CircularProgressIndicator())
 : RefreshIndicator(
-onRefresh: caricaDatiVeicolo,
+onRefresh: caricaDatiVeicoli,
 child: ListView(
 padding: const EdgeInsets.all(16),
 children: [
@@ -379,14 +434,45 @@ builder: (BuildContext ctx) =>
 Dr31CambioMezzoPage(nomeSubentrante: widget.nomeOperatore),
 ),
 );
-if (aggiornato == true) caricaDatiVeicolo();
+if (aggiornato == true) caricaDatiVeicoli();
 },
 icon: const Icon(Icons.swap_horiz),
 label: const Text('CAMBIO MEZZO (VERBALE DR 31)'),
 ),
 ),
-const SizedBox(height: 16),
-if (veicolo == null)
+const SizedBox(height: 14),
+if (mieiVeicoli.length > 1) ...[
+const Text(
+'SELEZIONA IL VEICOLO ASSEGNATO',
+style: TextStyle(
+fontSize: 12,
+fontWeight: FontWeight.bold,
+color: Colors.teal,
+),
+),
+const SizedBox(height: 8),
+Wrap(
+spacing: 8,
+runSpacing: 8,
+children: mieiVeicoli.map((m) {
+final t = '${m['targa'] ?? ''}'.trim().toUpperCase();
+final mod = '${m['modello'] ?? ''}'.trim();
+final selezionato = t == targaSelezionata;
+final mancanoKm = finestraAperta && !targheConKmPeriodo.contains(t);
+return ChoiceChip(
+selected: selezionato,
+avatar: mancanoKm
+? const Icon(Icons.warning_amber_rounded,
+color: Colors.orange, size: 18)
+: const Icon(Icons.directions_car, size: 18),
+label: Text(mod.isEmpty ? t : '$t • $mod'),
+onSelected: (_) => cambiaTargaSelezionata(t),
+);
+}).toList(),
+),
+const SizedBox(height: 14),
+],
+if (mezzoAttuale == null)
 const Card(
 child: Padding(
 padding: EdgeInsets.all(20),
@@ -409,24 +495,26 @@ children: [
 const Icon(Icons.directions_car, color: Colors.teal, size: 30),
 const SizedBox(width: 10),
 Text(
-'${veicolo!['targa'] ?? ''}',
+'${mezzoAttuale['targa'] ?? ''}',
 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
 ),
 ],
 ),
 const SizedBox(height: 6),
 Text(
-'${veicolo!['marca'] ?? ''} ${veicolo!['modello'] ?? ''}'.trim(),
+'${mezzoAttuale['marca'] ?? ''} ${mezzoAttuale['modello'] ?? ''}'.trim(),
 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
 ),
 const Divider(height: 20),
-Text('Alimentazione: ${veicolo!['alimentazione'] ?? '-'}'),
-Text('Scadenza Assicurazione: ${veicolo!['scadenza_assicurazione'] ?? '-'}'),
-Text('Scadenza Revisione: ${veicolo!['scadenza_revisione'] ?? '-'}'),
-if ('${veicolo!['carta_dkv'] ?? ''}'.isNotEmpty)
-Text('Carta DKV: ${veicolo!['carta_dkv']}'),
-if ('${veicolo!['telepass'] ?? ''}'.isNotEmpty)
-Text('Telepass: ${veicolo!['telepass']}'),
+Text('Alimentazione: ${mezzoAttuale['alimentazione'] ?? '-'}'),
+Text(
+'Scadenza Assicurazione: ${mezzoAttuale['scadenza_assicurazione'] ?? '-'}',
+),
+Text('Scadenza Revisione: ${mezzoAttuale['scadenza_revisione'] ?? '-'}'),
+if ('${mezzoAttuale['carta_dkv'] ?? ''}'.isNotEmpty)
+Text('Carta DKV: ${mezzoAttuale['carta_dkv']}'),
+if ('${mezzoAttuale['telepass'] ?? ''}'.isNotEmpty)
+Text('Telepass: ${mezzoAttuale['telepass']}'),
 ],
 ),
 ),
@@ -438,14 +526,17 @@ padding: const EdgeInsets.all(16),
 child: Column(
 crossAxisAlignment: CrossAxisAlignment.start,
 children: [
-const Text(
-'RILEVAZIONE CHILOMETRI MENSILE',
-style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal),
+Text(
+'RILEVAZIONE CHILOMETRI MENSILE • ${mezzoAttuale['targa'] ?? ''}',
+style: const TextStyle(
+fontWeight: FontWeight.bold,
+color: Colors.teal,
+),
 ),
 const SizedBox(height: 4),
 Text(
 giaInviati
-? 'Chilometri del periodo già registrati.'
+? 'Chilometri del periodo già registrati per questa targa.'
 : finestraAperta
 ? 'Finestra attiva (dal 30 al 2 del mese): puoi inviare i km.'
 : 'Raccolta mensile attiva solo dal 30 al 2 di ogni mese.',

@@ -49,33 +49,35 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
     try {
       final db = Supabase.instance.client;
       final nome = widget.nomeController.trim().toUpperCase();
-      final resMezzi = await db.from('parco_automezzi').select();
+      final resMezzi = await db.from('parco_automezzi').select().order('targa');
       final listaMezzi = List<Map<String, dynamic>>.from(resMezzi);
 
-      Map<String, dynamic>? veicolo;
+      final mieiVeicoli = <Map<String, dynamic>>[];
       for (final m in listaMezzi) {
         final u1 = '${m['utilizzatore'] ?? ''}'.trim().toUpperCase();
         final u2 = '${m['assegnatario'] ?? ''}'.trim().toUpperCase();
         final u3 = '${m['driver'] ?? ''}'.trim().toUpperCase();
         if (u1 == nome || u2 == nome || u3 == nome) {
-          veicolo = m;
-          break;
+          mieiVeicoli.add(m);
         }
       }
-      if (veicolo == null) return;
+      if (mieiVeicoli.isEmpty) return;
 
-      final targa = '${veicolo['targa'] ?? ''}'.trim().toUpperCase();
       final rif = periodoRiferimento(oggi);
-      final esistente = await db
-          .from('automezzi_rilevazioni_mensili')
-          .select('id')
-          .eq('targa', targa)
-          .eq('anno', rif.anno)
-          .eq('mese', rif.mese)
-          .maybeSingle();
+      for (final veicolo in mieiVeicoli) {
+        final targa = '${veicolo['targa'] ?? ''}'.trim().toUpperCase();
+        final esistente = await db
+            .from('automezzi_rilevazioni_mensili')
+            .select('id')
+            .eq('targa', targa)
+            .eq('anno', rif.anno)
+            .eq('mese', rif.mese)
+            .maybeSingle();
 
-      if (esistente != null || !mounted) return;
-      mostraPopupKm(veicolo, rif.mese, rif.anno);
+        if (esistente == null && mounted) {
+          await mostraPopupKm(veicolo, rif.mese, rif.anno);
+        }
+      }
     } catch (_) {}
   }
 
@@ -86,8 +88,8 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
     await showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setDialogState) => AlertDialog(
           title: Row(
             children: [
               const Icon(Icons.notifications_active, color: Colors.orange),
@@ -100,7 +102,7 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Veicolo ${mezzo['targa']}: inserisci i chilometri del mese $meseRif/$annoRif. L\'avviso riapparirà finché il dato non viene inviato.',
+                'Veicolo ${mezzo['targa']} (${'${mezzo['marca'] ?? ''} ${mezzo['modello'] ?? ''}'.trim()}): inserisci i chilometri del mese $meseRif/$annoRif. L\'avviso riapparirà finché il dato non viene inviato.',
               ),
               const SizedBox(height: 12),
               TextField(
@@ -150,7 +152,9 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(this.context).showSnackBar(
                           SnackBar(
-                            content: Text('Km salvati per il periodo $meseRif/$annoRif!'),
+                            content: Text(
+                              'Km salvati per ${mezzo['targa']} ($meseRif/$annoRif)!',
+                            ),
                             backgroundColor: Colors.green,
                           ),
                         );
@@ -192,7 +196,7 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
               if (!context.mounted) return;
               Navigator.pushReplacement(
                 context,
-                MaterialPageRoute(builder: (_) => const LoginUnicoPage()),
+                MaterialPageRoute(builder: (BuildContext ctx) => const LoginUnicoPage()),
               );
             },
           ),
@@ -220,7 +224,8 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => MioAutomezzoPage(nomeOperatore: widget.nomeController),
+                        builder: (BuildContext ctx) =>
+                            MioAutomezzoPage(nomeOperatore: widget.nomeController),
                       ),
                     );
                   }),
@@ -228,7 +233,9 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
                   moduloCard('Documenti & Procedure', Icons.picture_as_pdf, Colors.redAccent, () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const DocumentiAziendaliPage()),
+                      MaterialPageRoute(
+                        builder: (BuildContext ctx) => const DocumentiAziendaliPage(),
+                      ),
                     );
                   }),
               ],
@@ -245,23 +252,25 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.05,
-              children: [
-                moduloCard('Controllo Esercente', Icons.storefront, Colors.blue, () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ModuloEsercentePage(operatore: widget.nomeController),
-                    ),
-                  );
-                }),
-                moduloCard('Controllo AWP', Icons.casino, Colors.purple, () {
-                  Navigator.push(
-                    context,
+mainAxisSpacing: 12,
+crossAxisSpacing: 12,
+childAspectRatio: 1.05,
+children: [
+moduloCard('Controllo Esercente', Icons.storefront, Colors.blue, () {
+Navigator.push(
+context,
 MaterialPageRoute(
-builder: (_) => ModuloAwpPage(operatore: widget.nomeController),
+builder: (BuildContext ctx) =>
+ModuloEsercentePage(operatore: widget.nomeController),
+),
+);
+}),
+moduloCard('Controllo AWP', Icons.casino, Colors.purple, () {
+Navigator.push(
+context,
+MaterialPageRoute(
+builder: (BuildContext ctx) =>
+ModuloAwpPage(operatore: widget.nomeController),
 ),
 );
 }),
@@ -269,7 +278,8 @@ moduloCard('Intervista DR 15', Icons.star_rate, Colors.orange, () {
 Navigator.push(
 context,
 MaterialPageRoute(
-builder: (_) => ModuloDr15Page(operatore: widget.nomeController),
+builder: (BuildContext ctx) =>
+ModuloDr15Page(operatore: widget.nomeController),
 ),
 );
 }),
@@ -277,7 +287,8 @@ moduloCard('Controllo Automezzo', Icons.fact_check_outlined, Colors.teal, () {
 Navigator.push(
 context,
 MaterialPageRoute(
-builder: (_) => ModuloAutomezzoPage(operatore: widget.nomeController),
+builder: (BuildContext ctx) =>
+ModuloAutomezzoPage(operatore: widget.nomeController),
 ),
 );
 }),
@@ -285,7 +296,8 @@ moduloCard('Verifica Fondo Cassa', Icons.euro, Colors.green, () {
 Navigator.push(
 context,
 MaterialPageRoute(
-builder: (_) => ModuloFondoCassaPage(operatore: widget.nomeController),
+builder: (BuildContext ctx) =>
+ModuloFondoCassaPage(operatore: widget.nomeController),
 ),
 );
 }),
@@ -293,7 +305,8 @@ moduloCard('Riepilogo Giornata', Icons.assignment_turned_in, Colors.indigo, () {
 Navigator.push(
 context,
 MaterialPageRoute(
-builder: (_) => RiepilogoGiornataPage(operatore: widget.nomeController),
+builder: (BuildContext ctx) =>
+RiepilogoGiornataPage(operatore: widget.nomeController),
 ),
 );
 }),
