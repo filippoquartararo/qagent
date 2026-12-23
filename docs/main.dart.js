@@ -30565,7 +30565,7 @@ var $async$aT_=A.p(function(a,b){if(a===1)return A.q(b,r)
 for(;;)switch(s){case 0:if($.a5==null)A.aVT()
 $.a5.toString
 s=2
-return A.l(A.aB3("sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD","https://supabase.co"),$async$aT_)
+return A.l(A.aB3("sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD","https://xuykbpjsvlcidqfoymuy.supabase.co"),$async$aT_)
 case 2:A.aV5()
 if($.a5==null)A.aVT()
 q=$.a5

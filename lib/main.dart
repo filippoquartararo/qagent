@@ -7,8 +7,9 @@ import 'web/web_portal_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  const projectRef = 'xuykbpjsvlcidqfoymuy';
   await Supabase.initialize(
-    url: 'https://supabase.co',
+    url: 'https://$projectRef.supabase.co',
     anonKey: 'sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD',
   );
   NotificheKmService.programmaPromemoriaGiornoUno();
