@@ -1,24 +1,20 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'controller_page.dart';
 import 'mobile/aree_esterne_page.dart';
-import 'web/web_login_page.dart';
 import 'mobile/notifiche_km_service.dart';
-
+import 'web/web_portal_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-    await Supabase.initialize(
+  await Supabase.initialize(
     url: 'https://xuykbpjsvlcidqfoymuy.supabase.co',
     anonKey: 'sb_publishable_yqVtxGL0Fdmxq48bEOeDzQ_OJoKVFmD',
   );
-    await NotificheKmService.programmaPromemoriaGiornoUno();
-
   NotificheKmService.programmaPromemoriaGiornoUno();
-
   runApp(const QAgentApp());
 }
+
 class QAgentApp extends StatelessWidget {
   const QAgentApp({super.key});
 
@@ -31,7 +27,7 @@ class QAgentApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: kIsWeb ? const WebLoginPage() : const LoginUnicoPage(),
+      home: const LoginUnicoPage(),
     );
   }
 }
@@ -48,6 +44,13 @@ class LoginUnicoPageState extends State<LoginUnicoPage> {
   final passCtrl = TextEditingController();
   bool accessoInCorso = false;
   bool nascondiPass = true;
+
+  @override
+  void dispose() {
+    emailCtrl.dispose();
+    passCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> accedi() async {
     final input = emailCtrl.text.trim().toLowerCase();
@@ -66,7 +69,6 @@ class LoginUnicoPageState extends State<LoginUnicoPage> {
     try {
       final db = Supabase.instance.client;
 
-      // 1. Accesso standard con Email e Password (stesse credenziali del Portale Web)
       if (input.contains('@')) {
         await db.auth.signInWithPassword(email: input, password: p);
 
@@ -77,31 +79,60 @@ class LoginUnicoPageState extends State<LoginUnicoPage> {
             .maybeSingle();
 
         if (!mounted) return;
-        if (profilo == null || profilo['accesso_app'] != true) {
+        if (profilo == null) {
           await db.auth.signOut();
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Utente non abilitato all\'accesso App Mobile'),
+              content: Text('Profilo utente non trovato'),
               backgroundColor: Colors.red,
             ),
           );
           return;
         }
 
-        final nomeOperatore = '${profilo['nome_completo'] ?? input}'.trim();
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => DashboardControllerPage(
-              nomeController: nomeOperatore,
-              profiloUtente: profilo,
+        final bool puoApp = profilo['accesso_app'] == true;
+        final bool puoWeb =
+            profilo['accesso_web'] == true || profilo['is_super_admin'] == true;
+
+        if (!puoApp && !puoWeb) {
+          await db.auth.signOut();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Utente non abilitato all\'accesso'),
+              backgroundColor: Colors.red,
             ),
-          ),
-        );
+          );
+          return;
+        }
+
+        final bool schermoTelefono = MediaQuery.of(context).size.width < 700;
+        final bool apriAppMobile = (puoApp && !puoWeb) || (puoApp && schermoTelefono);
+        final nomeOperatore = '${profilo['nome_completo'] ?? input}'.trim();
+
+        if (apriAppMobile) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (BuildContext ctx) => DashboardControllerPage(
+                nomeController: nomeOperatore,
+                profiloUtente: profilo,
+              ),
+            ),
+          );
+        } else {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (BuildContext ctx) => WebPortalPage(
+                nomeUtente: nomeOperatore,
+                profiloUtente: profilo,
+              ),
+            ),
+          );
+        }
         return;
       }
 
-      // 2. Compatibilità eventuale accesso legacy (es. Area Cliente senza email)
       final resLegacy = await db
           .from('utenti_autorizzazioni')
           .select()
@@ -116,7 +147,7 @@ class LoginUnicoPageState extends State<LoginUnicoPage> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => AreaClientePage(
+            builder: (BuildContext ctx) => AreaClientePage(
               codiceCliente: input,
               nomeLocale: '${resLegacy['nome_completo'] ?? input}'.trim(),
             ),
@@ -156,58 +187,65 @@ class LoginUnicoPageState extends State<LoginUnicoPage> {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.verified_user, size: 64, color: Colors.indigo),
-                const SizedBox(height: 12),
-                const Text(
-                  'QAgent Operativo',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.indigo),
-                ),
-                const Text(
-                  'Accesso Unico Personale Autorizzato',
-                  style: TextStyle(color: Colors.grey, fontSize: 14),
-                ),
-                const SizedBox(height: 28),
-                TextField(
-                  controller: emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Email Aziendale',
-                    prefixIcon: Icon(Icons.email_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: passCtrl,
-                  obscureText: nascondiPass,
-                  onSubmitted: (_) => accedi(),
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(nascondiPass ? Icons.visibility : Icons.visibility_off),
-                      onPressed: () => setState(() => nascondiPass = !nascondiPass),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.verified_user, size: 64, color: Colors.indigo),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'QAgent Operativo',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.indigo,
                     ),
                   ),
-                ),
-                const SizedBox(height: 22),
-                SizedBox(
-                  width: double.infinity,
-                  child: accessoInCorso
-                      ? const Center(child: CircularProgressIndicator())
-                      : FilledButton.icon(
-                          onPressed: accedi,
-                          style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
-                          icon: const Icon(Icons.login),
-                          label: const Text('ACCEDI A QAGENT', style: TextStyle(fontSize: 16)),
-                        ),
-                ),
-              ],
+                  const Text(
+                    'Accesso Unico Personale Autorizzato',
+                    style: TextStyle(color: Colors.grey, fontSize: 14),
+                  ),
+                  const SizedBox(height: 28),
+                  TextField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Email Aziendale',
+                      prefixIcon: Icon(Icons.email_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: passCtrl,
+                    obscureText: nascondiPass,
+                    onSubmitted: (_) => accedi(),
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: Icon(nascondiPass ? Icons.visibility : Icons.visibility_off),
+                        onPressed: () => setState(() => nascondiPass = !nascondiPass),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    child: accessoInCorso
+                        ? const Center(child: CircularProgressIndicator())
+                        : FilledButton.icon(
+                            onPressed: accedi,
+                            style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
+                            icon: const Icon(Icons.login),
+                            label: const Text('ACCEDI A QAGENT', style: TextStyle(fontSize: 16)),
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
