@@ -800,7 +800,7 @@ Future<void> apriDialogRilevazioneMensile() async {
       return '${s['targa']} ${s['utilizzatore']}'.toLowerCase().contains(q);
     }).toList();
 
-    return Column(
+        return Column(
       children: [
         TextField(
           decoration: const InputDecoration(
@@ -817,6 +817,8 @@ Future<void> apriDialogRilevazioneMensile() async {
             coloreHeader: const Color(0xFFE8EAF6),
             colonne: const [
               ColonnaTabella(titolo: 'TARGA', larghezza: 95, chiaveSort: 'targa'),
+              ColonnaTabella(titolo: 'MARCA', larghezza: 115, chiaveSort: ''),
+              ColonnaTabella(titolo: 'MODELLO', larghezza: 140, chiaveSort: ''),
               ColonnaTabella(
                   titolo: 'DRIVER / UTILIZZATORE', larghezza: 210, chiaveSort: 'utilizzatore'),
               ColonnaTabella(titolo: 'MANSIONE / TEL', larghezza: 170, chiaveSort: ''),
@@ -838,6 +840,8 @@ Future<void> apriDialogRilevazioneMensile() async {
               return [
                 Text('${s['targa']}',
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                Text('${mezzoObj['marca'] ?? '-'}', style: const TextStyle(fontSize: 12)),
+                Text('${mezzoObj['modello'] ?? '-'}', style: const TextStyle(fontSize: 12)),
                 Text(uNome, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                 Text('$mans ${tel.isNotEmpty ? '• $tel' : ''}',
                     style: const TextStyle(fontSize: 12)),
@@ -847,18 +851,20 @@ Future<void> apriDialogRilevazioneMensile() async {
                 Text('${s['km_inizio'] ?? 0} → ${s['km_fine'] ?? '-'}',
                     style: const TextStyle(fontSize: 12)),
                 Chip(
-                  label: Text(inCorso ? 'Attuale' : 'Storico', style: const TextStyle(fontSize: 11)),
-backgroundColor: inCorso ? Colors.green.shade100 : Colors.grey.shade200,
-),
-inCorso && widget.puoScrivere && mezzoObj.isNotEmpty
-? TextButton.icon(
-onPressed: () => apriDialogMezzo(esistente: mezzoObj),
-icon: const Icon(Icons.swap_horiz, size: 17),
-label: const Text('Cambia', style: TextStyle(fontSize: 12)),
-)
-: const Text('-'),
-];
-},
+                  label: Text(inCorso ? 'Attuale' : 'Storico',
+                      style: const TextStyle(fontSize: 11)),
+                  backgroundColor: inCorso ? Colors.green.shade100 : Colors.grey.shade200,
+                ),
+                inCorso && widget.puoScrivere && mezzoObj.isNotEmpty
+                    ? TextButton.icon(
+                        onPressed: () => apriDialogMezzo(esistente: mezzoObj),
+                        icon: const Icon(Icons.swap_horiz, size: 17),
+                        label: const Text('Cambia', style: TextStyle(fontSize: 12)),
+                      )
+                    : const Text('-'),
+              ];
+            },
+
 ),
 ),
 ],
