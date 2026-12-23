@@ -98,27 +98,54 @@ class WebDocumentiPageState extends State<WebDocumentiPage> {
   }
 
   void scegliPdfDaPc() {
-    final input = html.FileUploadInputElement()..accept = '.pdf,application/pdf';
-    input.click();
+    final input = html.FileUploadInputElement()
+      ..accept = '.pdf,application/pdf'
+      ..style.display = 'none';
+    html.document.body?.append(input);
+
     input.onChange.listen((_) {
       final files = input.files;
-      if (files == null || files.isEmpty) return;
+      if (files == null || files.isEmpty) {
+        input.remove();
+        return;
+      }
       final file = files.first;
       final reader = html.FileReader();
-      reader.readAsArrayBuffer(file);
       reader.onLoadEnd.listen((_) {
         final result = reader.result;
-        if (result is ByteBuffer && mounted) {
-          setState(() {
-            nomeFileScelto = file.name;
-            bytesFileScelto = result.asUint8List();
-            if (titoloCtrl.text.trim().isEmpty) {
-              titoloCtrl.text = file.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
-            }
-          });
+        Uint8List? letti;
+        if (result is Uint8List) {
+          letti = result;
+        } else if (result is ByteBuffer) {
+          letti = result.asUint8List();
+        } else if (result is List<int>) {
+          letti = Uint8List.fromList(result);
         }
+        input.remove();
+
+        if (!mounted) return;
+        if (letti == null || letti.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Impossibile leggere il file PDF selezionato'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
+        setState(() {
+          nomeFileScelto = file.name;
+          bytesFileScelto = letti;
+          if (titoloCtrl.text.trim().isEmpty) {
+            titoloCtrl.text =
+                file.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+          }
+        });
       });
+      reader.readAsArrayBuffer(file);
     });
+
+    input.click();
   }
 
   Future<void> pubblicaPdf() async {
@@ -126,8 +153,12 @@ class WebDocumentiPageState extends State<WebDocumentiPage> {
     final bytes = bytesFileScelto;
     if (titolo.isEmpty || bytes == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Inserisci il titolo e seleziona un file PDF dal PC'),
+        SnackBar(
+          content: Text(
+            titolo.isEmpty
+                ? 'Inserisci prima il titolo del documento'
+                : 'Clicca su "SCEGLI PDF DAL PC" e seleziona un file PDF',
+          ),
           backgroundColor: Colors.orange,
         ),
       );
@@ -209,6 +240,10 @@ class WebDocumentiPageState extends State<WebDocumentiPage> {
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
 
+    final etichettaFile = nomeFileScelto == null
+        ? 'SCEGLI PDF DAL PC'
+        : '$nomeFileScelto (${((bytesFileScelto?.length ?? 0) / 1024).ceil()} KB)';
+
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -269,26 +304,26 @@ class WebDocumentiPageState extends State<WebDocumentiPage> {
                           items: [
                             const DropdownMenuItem<String?>(
                               value: null,
-                              child: Text('Tutti i collaboratori'),
-                            ),
-                            ...utenti.map((u) {
-                              final em = emailDiUtente(u);
-                              return DropdownMenuItem<String?>(
-                                value: em,
-                                child: Text('${u['nome_completo'] ?? em}'),
-                              );
-                            }),
-                          ],
-                          onChanged: (String? v) => setState(() => emailDestinatario = v),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 280,
-                        child: TextField(
-                          controller: descCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Breve descrizione (facoltativa)',
-                            border: OutlineInputBorder(),
+child: Text('Tutti i collaboratori'),
+),
+...utenti.map((u) {
+final em = emailDiUtente(u);
+return DropdownMenuItem<String?>(
+value: em,
+child: Text('${u['nome_completo'] ?? em}'),
+);
+}),
+],
+onChanged: (String? v) => setState(() => emailDestinatario = v),
+),
+),
+SizedBox(
+width: 280,
+child: TextField(
+controller: descCtrl,
+decoration: const InputDecoration(
+labelText: 'Breve descrizione (facoltativa)',
+border: OutlineInputBorder(),
 isDense: true,
 ),
 ),
@@ -303,8 +338,11 @@ crossAxisAlignment: WrapCrossAlignment.center,
 children: [
 OutlinedButton.icon(
 onPressed: caricamento ? null : scegliPdfDaPc,
-icon: const Icon(Icons.upload_file),
-label: Text(nomeFileScelto ?? 'SCEGLI PDF DAL PC'),
+icon: Icon(
+bytesFileScelto != null ? Icons.check_circle : Icons.upload_file,
+color: bytesFileScelto != null ? Colors.green : null,
+),
+label: Text(etichettaFile),
 ),
 Row(
 mainAxisSize: MainAxisSize.min,
@@ -368,7 +406,11 @@ child: const Text('Apri PDF'),
 ),
 IconButton(
 tooltip: 'Elimina',
-icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+icon: const Icon(
+Icons.delete_outline,
+color: Colors.red,
+size: 20,
+),
 onPressed: () => eliminaDocumento(d),
 ),
 ],
