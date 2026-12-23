@@ -9,7 +9,7 @@ import 'web_sezioni_extra.dart';
 import 'web_controlli_nc_page.dart';
 import 'web_parco_mezzi_page.dart';
 import 'web_dr31_archivio_page.dart';
-
+ import 'web_documenti_page.dart';
 
 class WebPortalPage extends StatefulWidget {
   final Map<String, dynamic> profiloUtente;
@@ -340,6 +340,13 @@ coloreIcona: Colors.indigo,
 ),
 if (isSuperAdmin) ...[
 const Divider(),
+if (livello('perm_documenti') != 'nessuno')
+  voceMenu(
+      icona: Icons.picture_as_pdf,
+      titolo: 'Documenti & Mansionari',
+      codice: 'documenti',
+      coloreIcona: Colors.redAccent),
+
 voceMenu(
 icona: Icons.admin_panel_settings,
 titolo: 'Gestione Permessi',
@@ -370,6 +377,9 @@ child: CoperturaControlli2026Web(),
 padding: EdgeInsets.all(20),
 child: RegiaDomandeWeb(),
 )
+: sezione == 'documenti'
+    ? const WebDocumentiPage()
+
 : sezione == 'mezzi_dr31'
     ? const WebDr31ArchivioPage()
 : sezione == 'mezzi_verbali'

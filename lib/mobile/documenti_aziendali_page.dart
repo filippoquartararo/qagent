@@ -22,14 +22,24 @@ class DocumentiAziendaliPageState extends State<DocumentiAziendaliPage> {
   Future<void> caricaDocumenti() async {
     setState(() => loading = true);
     try {
-      final res = await Supabase.instance.client
+      final db = Supabase.instance.client;
+      final emailUtente = (db.auth.currentUser?.email ?? '').trim().toLowerCase();
+
+      final res = await db
           .from('documenti_aziendali')
           .select()
           .order('obbligatorio', ascending: false)
           .order('titolo');
+
+      final tutti = List<Map<String, dynamic>>.from(res);
+      final visibili = tutti.where((d) {
+        final dest = '${d['destinatario_email'] ?? ''}'.trim().toLowerCase();
+        return dest.isEmpty || (emailUtente.isNotEmpty && dest == emailUtente);
+      }).toList();
+
       if (!mounted) return;
       setState(() {
-        documenti = List<Map<String, dynamic>>.from(res);
+        documenti = visibili;
         loading = false;
       });
     } catch (e) {
@@ -74,31 +84,44 @@ class DocumentiAziendaliPageState extends State<DocumentiAziendaliPage> {
                   child: ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: documenti.length,
-                    itemBuilder: (_, i) {
+                    itemBuilder: (BuildContext ctx, int i) {
                       final d = documenti[i];
                       final bool obb = d['obbligatorio'] == true;
+                      final bool personale =
+                          '${d['destinatario_email'] ?? ''}'.trim().isNotEmpty;
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
                         child: ListTile(
                           leading: CircleAvatar(
-                            backgroundColor: obb
-                                ? Colors.red.withOpacity(0.12)
-                                : Colors.indigo.withOpacity(0.12),
+                            backgroundColor: personale
+                                ? Colors.teal.withOpacity(0.14)
+                                : obb
+                                    ? Colors.red.withOpacity(0.12)
+                                    : Colors.indigo.withOpacity(0.12),
                             child: Icon(
-                              Icons.picture_as_pdf,
-                              color: obb ? Colors.red : Colors.indigo,
+                              personale ? Icons.badge_outlined : Icons.picture_as_pdf,
+                              color: personale
+                                  ? Colors.teal
+                                  : obb
+                                      ? Colors.red
+                                      : Colors.indigo,
                             ),
                           ),
                           title: Text(
-                            d['titolo'] ?? 'Documento PDF',
+                            '${d['titolo'] ?? 'Documento PDF'}',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Categoria: ${d['categoria'] ?? 'GENERALE'}'),
-                              if ((d['descrizione'] ?? '').toString().trim().isNotEmpty)
-                                Text(d['descrizione'], style: const TextStyle(fontSize: 12)),
+                              Text(
+                                '${d['categoria'] ?? 'GENERALE'} • ${personale ? 'PERSONALE' : 'TUTTI'}',
+                              ),
+                              if ('${d['descrizione'] ?? ''}'.trim().isNotEmpty)
+                                Text(
+                                  '${d['descrizione']}',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
                             ],
                           ),
                           trailing: const Icon(Icons.open_in_new, color: Colors.indigo),
