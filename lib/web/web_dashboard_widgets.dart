@@ -17,8 +17,9 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
   int elettriche = 0;
   int termiche = 0;
   int ibride = 0;
-  double totaleManutenzioni = 0;
   double manutenzioniAnno = 0;
+  double manutenzioniMese = 0;
+  double budgetPrevistoAnno = 0;
   int scadenzeUrgenti = 0;
   int kmMancantiPeriodo = 0;
   int totaleDr31 = 0;
@@ -61,6 +62,11 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
           .eq('anno', rif.anno)
           .eq('mese', rif.mese);
       final resDr31 = await db.from('automezzi_dr31').select('id');
+      final resBudget = await db
+          .from('automezzi_budget_annuale')
+          .select('budget_previsto')
+          .eq('anno', oggi.year)
+          .maybeSingle();
 
       final listaParco = List<Map<String, dynamic>>.from(resParco);
       final targheConKm = List<Map<String, dynamic>>.from(resRil)
@@ -109,17 +115,22 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
         }
       }
 
-      double sommaTot = 0;
       double sommaAnno = 0;
+      double sommaMese = 0;
       for (final r in List<Map<String, dynamic>>.from(resMan)) {
         final rawImp = '${r['importo'] ?? 0}'.replaceAll(',', '.');
         final imp = double.tryParse(rawImp) ?? 0;
-        sommaTot += imp;
         final dInt = DateTime.tryParse('${r['data_intervento'] ?? ''}');
         if (dInt != null && dInt.year == oggi.year) {
           sommaAnno += imp;
+          if (dInt.month == oggi.month) {
+            sommaMese += imp;
+          }
         }
       }
+
+      final budgetLetto =
+          double.tryParse('${resBudget?['budget_previsto'] ?? 0}'.replaceAll(',', '.')) ?? 0;
 
       if (!mounted) return;
       setState(() {
@@ -129,8 +140,9 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
         elettriche = cElettriche;
         termiche = cTermiche;
         ibride = cIbride;
-        totaleManutenzioni = sommaTot;
         manutenzioniAnno = sommaAnno;
+        manutenzioniMese = sommaMese;
+        budgetPrevistoAnno = budgetLetto;
         scadenzeUrgenti = cScadenze;
         kmMancantiPeriodo = cKmMancanti;
         totaleDr31 = List.from(resDr31).length;
@@ -141,8 +153,85 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
     }
   }
 
+  Future<void> modificaBudgetDialog() async {
+    final annoCorrente = DateTime.now().year;
+    final budgetCtrl = TextEditingController(
+      text: budgetPrevistoAnno > 0 ? budgetPrevistoAnno.toStringAsFixed(2) : '',
+    );
+
+    final salva = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text('Budget Manutenzioni $annoCorrente'),
+        content: SizedBox(
+          width: 340,
+          child: TextField(
+            controller: budgetCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Importo budget previsto (€)',
+              hintText: 'Es. 25000',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('ANNULLA'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('SALVA'),
+          ),
+        ],
+      ),
+    );
+
+    if (salva != true) return;
+    final testoPulito = budgetCtrl.text.trim().replaceAll('.', '').replaceAll(',', '.');
+    final nuovoValore = double.tryParse(testoPulito);
+    if (nuovoValore == null || nuovoValore < 0) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Inserisci un importo numerico valido'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    try {
+      await Supabase.instance.client.from('automezzi_budget_annuale').upsert({
+        'anno': annoCorrente,
+        'budget_previsto': nuovoValore,
+        'updated_at': DateTime.now().toIso8601String(),
+      });
+      if (!mounted) return;
+      setState(() => budgetPrevistoAnno = nuovoValore);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Budget annuale aggiornato'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Errore salvataggio budget: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final oggi = DateTime.now();
+    final meseTesto = oggi.month.toString().padLeft(2, '0');
     final totaleControlli = widget.mezzi.length;
     final conDanni = widget.mezzi
         .where((m) => (m['descrizione_danni_carrozzeria'] ?? '').toString().trim().isNotEmpty)
@@ -158,6 +247,15 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
     }
 
     final percElettriche = totaleMezzi == 0 ? 0.0 : elettriche / totaleMezzi;
+    final residuoBudget = budgetPrevistoAnno - manutenzioniAnno;
+    final percBudget = budgetPrevistoAnno <= 0
+        ? 0.0
+        : (manutenzioniAnno / budgetPrevistoAnno).clamp(0.0, 1.0);
+    final sottoBudget = budgetPrevistoAnno <= 0
+        ? 'Clicca la matita per impostarlo'
+        : residuoBudget >= 0
+            ? 'Residuo: ${formattaEuro(residuoBudget)}'
+            : 'Sforato di: ${formattaEuro(residuoBudget.abs())}';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -204,88 +302,139 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
                   Colors.green.shade700,
                   sottotitolo: '${(percElettriche * 100).toStringAsFixed(0)}% della flotta',
                 ),
-                kpiCard(
-                  'Termiche',
-                  '$termiche',
-                  Icons.local_gas_station,
-                  Colors.blueGrey,
-                  sottotitolo: ibride > 0 ? '+ $ibride ibride' : 'Diesel / Benzina / Gas',
-                ),
-                kpiCard(
-                  'Speso Manutenzioni',
-                  formattaEuro(totaleManutenzioni),
-                  Icons.build_circle,
-                  Colors.deepOrange,
-                  sottotitolo: 'Anno ${DateTime.now().year}: ${formattaEuro(manutenzioniAnno)}',
-                ),
-                kpiCard(
-                  'Scadenze ≤ 30 gg',
-                  '$scadenzeUrgenti',
-                  Icons.event_busy,
-                  scadenzeUrgenti > 0 ? Colors.red : Colors.green,
-                  sottotitolo: 'Assic., bollo e revisione',
-                ),
-                kpiCard(
-                  'Km Mancanti Mese',
-                  '$kmMancantiPeriodo',
-                  Icons.speed,
-                  kmMancantiPeriodo > 0 ? Colors.orange.shade800 : Colors.green,
-                  sottotitolo: 'Su $mezziAssegnati mezzi assegnati',
-                ),
-                kpiCard(
-                  'Verbali DR 31',
-                  '$totaleDr31',
-                  Icons.swap_horiz,
-                  Colors.indigo,
-                  sottotitolo: 'Passaggi mezzo archiviati',
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Ripartizione Flotta: Elettriche vs Termiche',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Elettriche: $elettriche (${(percElettriche * 100).toStringAsFixed(0)}%)',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          ibride > 0
-                              ? 'Termiche: $termiche • Ibride: $ibride'
-                              : 'Termiche: $termiche',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: percElettriche,
-                      minHeight: 12,
-                      borderRadius: BorderRadius.circular(6),
-                      color: Colors.green.shade600,
-                      backgroundColor: Colors.blueGrey.shade100,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 28),
-          const Text(
-            'Controlli Operativi App',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
+kpiCard(
+'Termiche',
+'$termiche',
+Icons.local_gas_station,
+Colors.blueGrey,
+sottotitolo: ibride > 0 ? '+ $ibride ibride' : 'Diesel / Benzina / Gas',
+),
+kpiCard(
+'Speso Anno ${oggi.year}',
+formattaEuro(manutenzioniAnno),
+Icons.build_circle,
+Colors.deepOrange,
+sottotitolo: budgetPrevistoAnno > 0
+? '${(manutenzioniAnno / budgetPrevistoAnno * 100).toStringAsFixed(0)}% del budget'
+: 'Totale interventi ${oggi.year}',
+),
+kpiCard(
+'Speso Mese $meseTesto/${oggi.year}',
+formattaEuro(manutenzioniMese),
+Icons.calendar_month,
+Colors.orange.shade800,
+sottotitolo: 'Interventi mese corrente',
+),
+kpiCard(
+'Budget Previsto ${oggi.year}',
+formattaEuro(budgetPrevistoAnno),
+Icons.account_balance_wallet,
+residuoBudget < 0 && budgetPrevistoAnno > 0 ? Colors.red : Colors.indigo,
+sottotitolo: sottoBudget,
+onModifica: modificaBudgetDialog,
+),
+kpiCard(
+'Scadenze ≤ 30 gg',
+'$scadenzeUrgenti',
+Icons.event_busy,
+scadenzeUrgenti > 0 ? Colors.red : Colors.green,
+sottotitolo: 'Assic., bollo e revisione',
+),
+kpiCard(
+'Km Mancanti Mese',
+'$kmMancantiPeriodo',
+Icons.speed,
+kmMancantiPeriodo > 0 ? Colors.orange.shade800 : Colors.green,
+sottotitolo: 'Su $mezziAssegnati mezzi assegnati',
+),
+kpiCard(
+'Verbali DR 31',
+'$totaleDr31',
+Icons.swap_horiz,
+Colors.indigo,
+sottotitolo: 'Passaggi mezzo archiviati',
+),
+],
+),
+if (budgetPrevistoAnno > 0) ...[
+const SizedBox(height: 16),
+Card(
+child: Padding(
+padding: const EdgeInsets.all(20),
+child: Column(
+crossAxisAlignment: CrossAxisAlignment.start,
+children: [
+Row(
+mainAxisAlignment: MainAxisAlignment.spaceBetween,
+children: [
+Text(
+'Andamento Budget Manutenzioni ${oggi.year}',
+style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+),
+Text(
+'${formattaEuro(manutenzioniAnno)} / ${formattaEuro(budgetPrevistoAnno)}',
+style: const TextStyle(fontWeight: FontWeight.w600),
+),
+],
+),
+const SizedBox(height: 8),
+LinearProgressIndicator(
+value: percBudget,
+minHeight: 12,
+borderRadius: BorderRadius.circular(6),
+color: residuoBudget >= 0 ? Colors.teal : Colors.red,
+backgroundColor: Colors.grey.shade200,
+),
+],
+),
+),
+),
+],
+const SizedBox(height: 20),
+Card(
+child: Padding(
+padding: const EdgeInsets.all(20),
+child: Column(
+crossAxisAlignment: CrossAxisAlignment.start,
+children: [
+const Text(
+'Ripartizione Flotta: Elettriche vs Termiche',
+style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+),
+const SizedBox(height: 10),
+Row(
+mainAxisAlignment: MainAxisAlignment.spaceBetween,
+children: [
+Text(
+'Elettriche: $elettriche (${(percElettriche * 100).toStringAsFixed(0)}%)',
+style: const TextStyle(fontWeight: FontWeight.w600),
+),
+Text(
+ibride > 0
+? 'Termiche: $termiche • Ibride: $ibride'
+: 'Termiche: $termiche',
+style: const TextStyle(fontWeight: FontWeight.w600),
+),
+],
+),
+const SizedBox(height: 6),
+LinearProgressIndicator(
+value: percElettriche,
+minHeight: 12,
+borderRadius: BorderRadius.circular(6),
+color: Colors.green.shade600,
+backgroundColor: Colors.blueGrey.shade100,
+),
+],
+),
+),
+),
+],
+const SizedBox(height: 28),
+const Text(
+'Controlli Operativi App',
+style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+),
 const SizedBox(height: 12),
 Wrap(
 spacing: 16,
@@ -363,9 +512,10 @@ String valore,
 IconData icona,
 Color colore, {
 String? sottotitolo,
+VoidCallback? onModifica,
 }) {
 return SizedBox(
-width: 260,
+width: 270,
 child: Card(
 elevation: 2,
 child: Padding(
@@ -401,6 +551,12 @@ style: const TextStyle(fontSize: 11, color: Colors.black54),
 ),
 ],
 ),
+),
+if (onModifica != null)
+IconButton(
+tooltip: 'Modifica budget previsto',
+icon: const Icon(Icons.edit, size: 18, color: Colors.indigo),
+onPressed: onModifica,
 ),
 ],
 ),
