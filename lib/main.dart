@@ -180,76 +180,186 @@ class LoginUnicoPageState extends State<LoginUnicoPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.verified_user, size: 64, color: Colors.indigo),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'QAgent Operativo',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.indigo,
-                    ),
-                  ),
-                  const Text(
-                    'Accesso Unico Personale Autorizzato',
-                    style: TextStyle(color: Colors.grey, fontSize: 14),
-                  ),
-                  const SizedBox(height: 28),
-                  TextField(
-                    controller: emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Email Aziendale',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: passCtrl,
-                    obscureText: nascondiPass,
-                    onSubmitted: (_) => accedi(),
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: Icon(nascondiPass ? Icons.visibility : Icons.visibility_off),
-                        onPressed: () => setState(() => nascondiPass = !nascondiPass),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  SizedBox(
-                    width: double.infinity,
-                    child: accessoInCorso
-                        ? const Center(child: CircularProgressIndicator())
-                        : FilledButton.icon(
-                            onPressed: accedi,
-                            style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
-                            icon: const Icon(Icons.login),
-                            label: const Text('ACCEDI A QAGENT', style: TextStyle(fontSize: 16)),
-                          ),
-                  ),
-                ],
-              ),
+  Widget buildCampiAccesso({required String testoBottone, required Color coloreBottone}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            labelText: 'Email Aziendale',
+            prefixIcon: Icon(Icons.email_outlined),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: passCtrl,
+          obscureText: nascondiPass,
+          onSubmitted: (_) => accedi(),
+          decoration: InputDecoration(
+            labelText: 'Password',
+            prefixIcon: const Icon(Icons.lock_outline),
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              icon: Icon(nascondiPass ? Icons.visibility : Icons.visibility_off),
+              onPressed: () => setState(() => nascondiPass = !nascondiPass),
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 22),
+        accessoInCorso
+            ? const Center(child: CircularProgressIndicator())
+            : FilledButton(
+                onPressed: accedi,
+                style: FilledButton.styleFrom(
+                  backgroundColor: coloreBottone,
+                  padding: const EdgeInsets.all(16),
+                ),
+                child: Text(testoBottone, style: const TextStyle(fontSize: 15)),
+              ),
+      ],
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool schermoLargo = MediaQuery.of(context).size.width >= 700;
+
+    if (schermoLargo) {
+      return Scaffold(
+        body: Row(
+          children: [
+            Expanded(
+              child: Container(
+                color: const Color(0xFF005C4B),
+                padding: const EdgeInsets.all(40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Spacer(),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'Q',
+                              style: TextStyle(
+                                fontSize: 42,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF00A884),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 18),
+                        const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'QAgent',
+                              style: TextStyle(
+                                fontSize: 34,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            Text(
+                              'Portale R.G.I.',
+                              style: TextStyle(fontSize: 16, color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    const Text(
+                      'Creato da Filippo Quartararo',
+                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+'Accesso Ufficio',
+style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+),
+const SizedBox(height: 6),
+const Text(
+'Inserisci le tue credenziali aziendali autorizzate',
+style: TextStyle(color: Colors.grey, fontSize: 14),
+),
+const SizedBox(height: 24),
+buildCampiAccesso(
+testoBottone: 'ENTRA NEL PORTALE',
+coloreBottone: const Color(0xFF00796B),
+),
+],
+),
+),
+),
+),
+),
+],
+),
+);
+}
+return Scaffold(
+body: SafeArea(
+child: Center(
+child: SingleChildScrollView(
+padding: const EdgeInsets.all(24),
+child: ConstrainedBox(
+constraints: const BoxConstraints(maxWidth: 420),
+child: Column(
+mainAxisAlignment: MainAxisAlignment.center,
+children: [
+const Icon(Icons.verified_user, size: 64, color: Colors.indigo),
+const SizedBox(height: 12),
+const Text(
+'QAgent Operativo',
+style: TextStyle(
+fontSize: 26,
+fontWeight: FontWeight.bold,
+color: Colors.indigo,
+),
+),
+const Text(
+'Accesso Unico Personale Autorizzato',
+style: TextStyle(color: Colors.grey, fontSize: 14),
+),
+const SizedBox(height: 28),
+buildCampiAccesso(
+testoBottone: 'ACCEDI A QAGENT',
+coloreBottone: Colors.indigo,
+),
+],
+),
+),
+),
+),
+),
+);
+}
 }
