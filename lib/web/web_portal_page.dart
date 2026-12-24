@@ -10,6 +10,8 @@ import 'web_controlli_nc_page.dart';
 import 'web_parco_mezzi_page.dart';
 import 'web_dr31_archivio_page.dart';
  import 'web_documenti_page.dart';
+ import 'web_fornitori_pulizia_page.dart';
+
 
 class WebPortalPage extends StatefulWidget {
   final Map<String, dynamic> profiloUtente;
@@ -268,6 +270,12 @@ voceMenu(
     titolo: 'Archivio DR 31',
     codice: 'mezzi_dr31',
     isSottoVoce: true),
+    voceMenu(
+    icona: Icons.merge_type,
+    titolo: 'Pulizia Fornitori',
+    codice: 'mezzi_fornitori',
+    isSottoVoce: true),
+
 
 ],
 )
@@ -379,6 +387,10 @@ child: RegiaDomandeWeb(),
 )
 : sezione == 'documenti'
     ? const WebDocumentiPage()
+
+    : sezione == 'mezzi_fornitori'
+    ? const WebFornitoriPuliziaPage()
+
 
 : sezione == 'mezzi_dr31'
     ? const WebDr31ArchivioPage()
