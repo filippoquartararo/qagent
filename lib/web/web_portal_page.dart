@@ -11,7 +11,9 @@ import 'web_parco_mezzi_page.dart';
 import 'web_dr31_archivio_page.dart';
 import 'web_documenti_page.dart';
 import 'web_fornitori_pulizia_page.dart';
-import 'web_anagrafiche_page.dart';
+import 'web_anagrafica_clienti_page.dart';
+import 'web_anagrafica_fornitori_page.dart';
+
 
 
 class WebPortalPage extends StatefulWidget {
@@ -352,8 +354,19 @@ const Divider(),
 voceMenu(
     icona: Icons.contacts,
     titolo: 'Anagrafiche',
-    codice: 'anagrafiche',
+    codice: 'anag_clienti',
     coloreIcona: Colors.teal),
+voceMenu(
+    icona: Icons.storefront,
+    titolo: 'Clienti',
+    codice: 'anag_clienti',
+    isSottoVoce: true),
+voceMenu(
+    icona: Icons.build_outlined,
+    titolo: 'Fornitori',
+    codice: 'anag_fornitori',
+    isSottoVoce: true),
+
 
 if (livello('perm_documenti') != 'nessuno')
   voceMenu(
@@ -392,8 +405,11 @@ child: CoperturaControlli2026Web(),
 padding: EdgeInsets.all(20),
 child: RegiaDomandeWeb(),
 )
-: sezione == 'anagrafiche'
-    ? const WebAnagrafichePage()
+: sezione == 'anag_clienti'
+    ? const WebAnagraficaClientiPage()
+: sezione == 'anag_fornitori'
+    ? const WebAnagraficaFornitoriPage()
+
 
 : sezione == 'documenti'
     ? const WebDocumentiPage()
