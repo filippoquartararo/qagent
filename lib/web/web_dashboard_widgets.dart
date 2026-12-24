@@ -39,6 +39,11 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
   int kmMancantiPeriodo = 0;
   int totaleDr31 = 0;
 
+  int controlliEsercente = 0;
+  int awpControllate = 0;
+  int intervisteClienti = 0;
+  int fondiCassaControllati = 0;
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +79,17 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
     return '${formattaEuro(deltaEuro, mostraSegno: true)} ($segnoPerc${deltaPerc.toStringAsFixed(1).replaceAll('.', ',')}%)';
   }
 
+  Future<int> contaRigheTabella(List<String> possibiliNomi) async {
+    final db = Supabase.instance.client;
+    for (final nome in possibiliNomi) {
+      try {
+        final res = await db.from(nome).select('id');
+        return List.from(res).length;
+      } catch (_) {}
+    }
+    return 0;
+  }
+
   Future<void> caricaRiepilogoFlotta() async {
     setState(() => loadingFlotta = true);
     try {
@@ -96,6 +112,25 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
           .select('budget_previsto')
           .eq('anno', oggi.year)
           .maybeSingle();
+
+      final cEsercente = await contaRigheTabella([
+        'controllo_esercente',
+        'controlli_esercente',
+      ]);
+      final cAwp = await contaRigheTabella([
+        'controllo_awp',
+        'controlli_awp',
+      ]);
+      final cInterviste = await contaRigheTabella([
+        'intervista_dr15',
+        'interviste_dr15',
+        'controllo_dr15',
+      ]);
+      final cFondoCassa = await contaRigheTabella([
+        'verifica_fondo_cassa',
+        'fondo_cassa',
+        'controllo_fondo_cassa',
+      ]);
 
       final listaParco = List<Map<String, dynamic>>.from(resParco);
       final targheConKm = List<Map<String, dynamic>>.from(resRil)
@@ -175,6 +210,10 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
         scadenzeUrgenti = cScadenze;
         kmMancantiPeriodo = cKmMancanti;
         totaleDr31 = List.from(resDr31).length;
+        controlliEsercente = cEsercente;
+        awpControllate = cAwp;
+        intervisteClienti = cInterviste;
+        fondiCassaControllati = cFondoCassa;
         loadingFlotta = false;
       });
     } catch (_) {
@@ -261,20 +300,6 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
   Widget build(BuildContext context) {
     final oggi = DateTime.now();
     final nomeMese = nomiMesi[oggi.month - 1];
-    final totaleControlli = widget.mezzi.length;
-    final conDanni = widget.mezzi
-        .where((m) => (m['descrizione_danni_carrozzeria'] ?? '').toString().trim().isNotEmpty)
-        .length;
-    final spieAccese = widget.mezzi
-        .where((m) => (m['spie_accese'] ?? '').toString().toLowerCase() == 'sì')
-        .length;
-
-    final Map<String, int> conteggioGomme = {};
-    for (final m in widget.mezzi) {
-      final tipo = (m['pneumatici'] ?? 'Non spec.').toString();
-      conteggioGomme[tipo] = (conteggioGomme[tipo] ?? 0) + 1;
-    }
-
     final percElettriche = totaleMezzi == 0 ? 0.0 : elettriche / totaleMezzi;
     final budgetMensile = budgetPrevistoAnno / 12;
     final deltaAnno = budgetPrevistoAnno - manutenzioniAnno;
@@ -286,32 +311,44 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               const Expanded(
                 child: Text(
-                  'Dashboard Analitica • Parco Automezzi',
+                  'Dashboard Analitica',
                   style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Aggiorna dati flotta',
-                onPressed: caricaRiepilogoFlotta,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (loadingFlotta)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: LinearProgressIndicator(),
-            )
-          else ...[
-            Wrap(
-              spacing: 16,
+),
+),
+IconButton(
+tooltip: 'Aggiorna dati dashboard',
+onPressed: caricaRiepilogoFlotta,
+icon: const Icon(Icons.refresh),
+),
+],
+),
+const SizedBox(height: 14),
+if (loadingFlotta)
+const Padding(
+padding: EdgeInsets.symmetric(vertical: 20),
+child: LinearProgressIndicator(),
+)
+else ...[
+Card(
+clipBehavior: Clip.antiAlias,
+child: ExpansionTile(
+initiallyExpanded: true,
+leading: const Icon(Icons.directions_car_filled, color: Colors.teal),
+title: const Text(
+'Dash analitica parco mezzi',
+style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+),
+childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+expandedCrossAxisAlignment: CrossAxisAlignment.start,
+children: [
+Wrap(
+spacing: 16,
 runSpacing: 16,
 children: [
 kpiCard(
@@ -496,7 +533,7 @@ backgroundColor: Colors.grey.shade200,
 ),
 ),
 ],
-const SizedBox(height: 20),
+const SizedBox(height: 16),
 Card(
 child: Padding(
 padding: const EdgeInsets.all(20),
@@ -536,78 +573,55 @@ backgroundColor: Colors.blueGrey.shade100,
 ),
 ),
 ],
-const SizedBox(height: 28),
-const Text(
-'Controlli Operativi App',
-style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
 ),
-const SizedBox(height: 12),
+),
+const SizedBox(height: 16),
+Card(
+clipBehavior: Clip.antiAlias,
+child: ExpansionTile(
+initiallyExpanded: true,
+leading: const Icon(Icons.fact_check, color: Colors.indigo),
+title: const Text(
+'Dashboard Controlli Operativi',
+style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+),
+childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+expandedCrossAxisAlignment: CrossAxisAlignment.start,
+children: [
 Wrap(
 spacing: 16,
 runSpacing: 16,
 children: [
 kpiCard(
-'Controlli Totali',
-'$totaleControlli',
-Icons.assignment_turned_in,
-Colors.indigo,
+'Controlli Esercente',
+'$controlliEsercente',
+Icons.storefront,
+Colors.blue,
 ),
 kpiCard(
-'Con Danni Segnalati',
-'$conDanni',
-Icons.car_crash,
-Colors.orange,
+'AWP Controllate',
+'$awpControllate',
+Icons.casino,
+Colors.purple,
 ),
 kpiCard(
-'Spie Motore Accese',
-'$spieAccese',
-Icons.warning_amber,
-Colors.red,
+'Interviste Clienti',
+'$intervisteClienti',
+Icons.star_rate,
+Colors.orange.shade800,
+),
+kpiCard(
+'Fondi Cassa Controllati',
+'$fondiCassaControllati',
+Icons.euro,
+Colors.green.shade700,
 ),
 ],
 ),
-const SizedBox(height: 20),
-Card(
-child: Padding(
-padding: const EdgeInsets.all(20),
-child: Column(
-crossAxisAlignment: CrossAxisAlignment.start,
-children: [
-const Text(
-'Distribuzione Stato Pneumatici',
-style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-),
-const SizedBox(height: 16),
-...conteggioGomme.entries.map((e) {
-final perc = totaleControlli == 0 ? 0.0 : e.value / totaleControlli;
-return Padding(
-padding: const EdgeInsets.only(bottom: 12),
-child: Column(
-crossAxisAlignment: CrossAxisAlignment.start,
-children: [
-Row(
-mainAxisAlignment: MainAxisAlignment.spaceBetween,
-children: [
-Text(e.key, style: const TextStyle(fontWeight: FontWeight.w600)),
-Text('${e.value} mezzi (${(perc * 100).toStringAsFixed(0)}%)'),
-],
-),
-const SizedBox(height: 6),
-LinearProgressIndicator(
-value: perc,
-minHeight: 12,
-borderRadius: BorderRadius.circular(6),
-color: Colors.indigo,
-backgroundColor: Colors.indigo.shade50,
-),
-],
-),
-);
-}),
 ],
 ),
 ),
-),
+],
 ],
 ),
 );

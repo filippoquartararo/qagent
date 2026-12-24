@@ -10,7 +10,6 @@ import 'web_controlli_nc_page.dart';
 import 'web_parco_mezzi_page.dart';
 import 'web_dr31_archivio_page.dart';
 import 'web_documenti_page.dart';
-import 'web_fornitori_pulizia_page.dart';
 import 'web_anagrafica_clienti_page.dart';
 import 'web_anagrafica_fornitori_page.dart';
 
@@ -268,17 +267,6 @@ icona: Icons.fact_check_outlined,
 titolo: 'Verbali Controllo App',
 codice: 'mezzi_verbali',
 isSottoVoce: true),
-voceMenu(
-    icona: Icons.swap_horiz,
-    titolo: 'Archivio DR 31',
-    codice: 'mezzi_dr31',
-    isSottoVoce: true),
-    voceMenu(
-    icona: Icons.merge_type,
-    titolo: 'Pulizia Fornitori',
-    codice: 'mezzi_fornitori',
-    isSottoVoce: true),
-
 
 ],
 )
@@ -413,9 +401,6 @@ child: RegiaDomandeWeb(),
 
 : sezione == 'documenti'
     ? const WebDocumentiPage()
-
-    : sezione == 'mezzi_fornitori'
-    ? const WebFornitoriPuliziaPage()
 
 
 : sezione == 'mezzi_dr31'
