@@ -111000,7 +111000,7 @@ s=4
 return A.k(p.pE(A.b(["controllo_awp","controlli_awp"],m)),$async$p9)
 case 4:k=a2
 s=5
-return A.k(p.pE(A.b(["interviste_dr15","intervista_dr15","interviste_clienti","intervista_clienti","controllo_dr15","questionario_dr15","dr15"],m)),$async$p9)
+return A.k(p.pE(A.b(["intervista_soddisfazione","interviste_dr15","intervista_dr15","interviste_clienti","intervista_clienti","controllo_dr15","questionario_dr15","dr15"],m)),$async$p9)
 case 5:j=a2
 s=6
 return A.k(p.pE(A.b(["verifica_fondo_cassa","fondo_cassa","controllo_fondo_cassa","verifiche_fondo_cassa"],m)),$async$p9)

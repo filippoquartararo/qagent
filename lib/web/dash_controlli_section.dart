@@ -111,6 +111,7 @@ class DashControlliSectionState extends State<DashControlliSection> {
       'controlli_awp',
     ]);
     final righeInt = await leggiPrimaTabellaValida([
+      'intervista_soddisfazione',
       'interviste_dr15',
       'intervista_dr15',
       'interviste_clienti',
