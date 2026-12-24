@@ -9,8 +9,9 @@ import 'web_sezioni_extra.dart';
 import 'web_controlli_nc_page.dart';
 import 'web_parco_mezzi_page.dart';
 import 'web_dr31_archivio_page.dart';
- import 'web_documenti_page.dart';
- import 'web_fornitori_pulizia_page.dart';
+import 'web_documenti_page.dart';
+import 'web_fornitori_pulizia_page.dart';
+import 'web_anagrafiche_page.dart';
 
 
 class WebPortalPage extends StatefulWidget {
@@ -348,6 +349,12 @@ coloreIcona: Colors.indigo,
 ),
 if (isSuperAdmin) ...[
 const Divider(),
+voceMenu(
+    icona: Icons.contacts,
+    titolo: 'Anagrafiche',
+    codice: 'anagrafiche',
+    coloreIcona: Colors.teal),
+
 if (livello('perm_documenti') != 'nessuno')
   voceMenu(
       icona: Icons.picture_as_pdf,
@@ -385,6 +392,9 @@ child: CoperturaControlli2026Web(),
 padding: EdgeInsets.all(20),
 child: RegiaDomandeWeb(),
 )
+: sezione == 'anagrafiche'
+    ? const WebAnagrafichePage()
+
 : sezione == 'documenti'
     ? const WebDocumentiPage()
 

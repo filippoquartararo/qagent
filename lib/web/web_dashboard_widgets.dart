@@ -10,6 +10,21 @@ class DashboardGraficiMezzi extends StatefulWidget {
 }
 
 class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
+  static const List<String> nomiMesi = [
+    'Gennaio',
+    'Febbraio',
+    'Marzo',
+    'Aprile',
+    'Maggio',
+    'Giugno',
+    'Luglio',
+    'Agosto',
+    'Settembre',
+    'Ottobre',
+    'Novembre',
+    'Dicembre',
+  ];
+
   bool loadingFlotta = true;
   int totaleMezzi = 0;
   int mezziAssegnati = 0;
@@ -36,13 +51,27 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
     return (mese: mese, anno: anno);
   }
 
-  String formattaEuro(double valore) {
-    final parti = valore.toStringAsFixed(2).split('.');
+  String formattaEuro(double valore, {bool mostraSegno = false}) {
+    final negativo = valore < 0;
+    final parti = valore.abs().toStringAsFixed(2).split('.');
     final interi = parti[0].replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (Match m) => '.',
     );
-    return '€ $interi,${parti[1]}';
+    final prefisso = negativo
+        ? '- € '
+        : mostraSegno && valore > 0
+            ? '+ € '
+            : '€ ';
+    return '$prefisso$interi,${parti[1]}';
+  }
+
+  String formattaDelta(double speso, double budget) {
+    if (budget <= 0) return '-';
+    final deltaEuro = budget - speso;
+    final deltaPerc = (deltaEuro / budget) * 100;
+    final segnoPerc = deltaPerc > 0 ? '+' : '';
+    return '${formattaEuro(deltaEuro, mostraSegno: true)} ($segnoPerc${deltaPerc.toStringAsFixed(1).replaceAll('.', ',')}%)';
   }
 
   Future<void> caricaRiepilogoFlotta() async {
@@ -170,7 +199,7 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             autofocus: true,
             decoration: const InputDecoration(
-              labelText: 'Importo budget previsto (€)',
+              labelText: 'Importo budget annuale (€)',
               hintText: 'Es. 25000',
               border: OutlineInputBorder(),
             ),
@@ -231,7 +260,7 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
   @override
   Widget build(BuildContext context) {
     final oggi = DateTime.now();
-    final meseTesto = oggi.month.toString().padLeft(2, '0');
+    final nomeMese = nomiMesi[oggi.month - 1];
     final totaleControlli = widget.mezzi.length;
     final conDanni = widget.mezzi
         .where((m) => (m['descrizione_danni_carrozzeria'] ?? '').toString().trim().isNotEmpty)
@@ -247,15 +276,12 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
     }
 
     final percElettriche = totaleMezzi == 0 ? 0.0 : elettriche / totaleMezzi;
-    final residuoBudget = budgetPrevistoAnno - manutenzioniAnno;
+    final budgetMensile = budgetPrevistoAnno / 12;
+    final deltaAnno = budgetPrevistoAnno - manutenzioniAnno;
+    final deltaMese = budgetMensile - manutenzioniMese;
     final percBudget = budgetPrevistoAnno <= 0
         ? 0.0
         : (manutenzioniAnno / budgetPrevistoAnno).clamp(0.0, 1.0);
-    final sottoBudget = budgetPrevistoAnno <= 0
-        ? 'Clicca la matita per impostarlo'
-        : residuoBudget >= 0
-            ? 'Residuo: ${formattaEuro(residuoBudget)}'
-            : 'Sforato di: ${formattaEuro(residuoBudget.abs())}';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -286,52 +312,28 @@ class DashboardGraficiMezziState extends State<DashboardGraficiMezzi> {
           else ...[
             Wrap(
               spacing: 16,
-              runSpacing: 16,
-              children: [
-                kpiCard(
-                  'Totale Mezzi',
-                  '$totaleMezzi',
-                  Icons.directions_car_filled,
-                  Colors.teal,
-                  sottotitolo: '$mezziAssegnati assegnati • $mezziLiberi liberi',
-                ),
-                kpiCard(
-                  'Elettriche',
-                  '$elettriche',
-                  Icons.electric_car,
-                  Colors.green.shade700,
-                  sottotitolo: '${(percElettriche * 100).toStringAsFixed(0)}% della flotta',
-                ),
+runSpacing: 16,
+children: [
+kpiCard(
+'Totale Mezzi',
+'$totaleMezzi',
+Icons.directions_car_filled,
+Colors.teal,
+sottotitolo: '$mezziAssegnati assegnati • $mezziLiberi liberi',
+),
+kpiCard(
+'Elettriche',
+'$elettriche',
+Icons.electric_car,
+Colors.green.shade700,
+sottotitolo: '${(percElettriche * 100).toStringAsFixed(0)}% della flotta',
+),
 kpiCard(
 'Termiche',
 '$termiche',
 Icons.local_gas_station,
 Colors.blueGrey,
 sottotitolo: ibride > 0 ? '+ $ibride ibride' : 'Diesel / Benzina / Gas',
-),
-kpiCard(
-'Speso Anno ${oggi.year}',
-formattaEuro(manutenzioniAnno),
-Icons.build_circle,
-Colors.deepOrange,
-sottotitolo: budgetPrevistoAnno > 0
-? '${(manutenzioniAnno / budgetPrevistoAnno * 100).toStringAsFixed(0)}% del budget'
-: 'Totale interventi ${oggi.year}',
-),
-kpiCard(
-'Speso Mese $meseTesto/${oggi.year}',
-formattaEuro(manutenzioniMese),
-Icons.calendar_month,
-Colors.orange.shade800,
-sottotitolo: 'Interventi mese corrente',
-),
-kpiCard(
-'Budget Previsto ${oggi.year}',
-formattaEuro(budgetPrevistoAnno),
-Icons.account_balance_wallet,
-residuoBudget < 0 && budgetPrevistoAnno > 0 ? Colors.red : Colors.indigo,
-sottotitolo: sottoBudget,
-onModifica: modificaBudgetDialog,
 ),
 kpiCard(
 'Scadenze ≤ 30 gg',
@@ -355,6 +357,110 @@ Colors.indigo,
 sottotitolo: 'Passaggi mezzo archiviati',
 ),
 ],
+),
+const SizedBox(height: 20),
+ConstrainedBox(
+constraints: const BoxConstraints(maxWidth: 680),
+child: Column(
+children: [
+Row(
+children: [
+Expanded(
+child: kpiCard(
+'Speso Anno ${oggi.year}',
+formattaEuro(manutenzioniAnno),
+Icons.build_circle,
+Colors.deepOrange,
+sottotitolo: 'Totale interventi ${oggi.year}',
+larghezzaFissa: false,
+),
+),
+const SizedBox(width: 16),
+Expanded(
+child: kpiCard(
+'Speso $nomeMese',
+formattaEuro(manutenzioniMese),
+Icons.calendar_month,
+Colors.orange.shade800,
+sottotitolo: 'Interventi di $nomeMese ${oggi.year}',
+larghezzaFissa: false,
+),
+),
+],
+),
+const SizedBox(height: 12),
+Row(
+children: [
+Expanded(
+child: kpiCard(
+'Budget Annuale ${oggi.year}',
+formattaEuro(budgetPrevistoAnno),
+Icons.account_balance_wallet,
+Colors.indigo,
+sottotitolo: 'Clicca la matita per inserirlo',
+onModifica: modificaBudgetDialog,
+larghezzaFissa: false,
+),
+),
+const SizedBox(width: 16),
+Expanded(
+child: kpiCard(
+'Budget Mensile (÷ 12)',
+formattaEuro(budgetMensile),
+Icons.calculate_outlined,
+Colors.indigo.shade400,
+sottotitolo: 'Quota mensile su 12 mesi',
+larghezzaFissa: false,
+),
+),
+],
+),
+const SizedBox(height: 12),
+Row(
+children: [
+Expanded(
+child: kpiCard(
+'Delta Anno ${oggi.year}',
+formattaDelta(manutenzioniAnno, budgetPrevistoAnno),
+deltaAnno >= 0 ? Icons.trending_down : Icons.trending_up,
+budgetPrevistoAnno <= 0
+? Colors.grey
+: deltaAnno >= 0
+? Colors.green.shade700
+: Colors.red,
+sottotitolo: budgetPrevistoAnno <= 0
+? 'Imposta prima il budget annuale'
+: deltaAnno >= 0
+? 'Disponibile rispetto al budget'
+: 'Oltre il budget annuale',
+larghezzaFissa: false,
+dimensioneValore: 15,
+),
+),
+const SizedBox(width: 16),
+Expanded(
+child: kpiCard(
+'Delta $nomeMese',
+formattaDelta(manutenzioniMese, budgetMensile),
+deltaMese >= 0 ? Icons.trending_down : Icons.trending_up,
+budgetMensile <= 0
+? Colors.grey
+: deltaMese >= 0
+? Colors.green.shade700
+: Colors.red,
+sottotitolo: budgetMensile <= 0
+? 'Imposta prima il budget annuale'
+: deltaMese >= 0
+? 'Disponibile rispetto alla quota mese'
+: 'Oltre la quota mensile',
+larghezzaFissa: false,
+dimensioneValore: 15,
+),
+),
+],
+),
+],
+),
 ),
 if (budgetPrevistoAnno > 0) ...[
 const SizedBox(height: 16),
@@ -382,7 +488,7 @@ LinearProgressIndicator(
 value: percBudget,
 minHeight: 12,
 borderRadius: BorderRadius.circular(6),
-color: residuoBudget >= 0 ? Colors.teal : Colors.red,
+color: deltaAnno >= 0 ? Colors.teal : Colors.red,
 backgroundColor: Colors.grey.shade200,
 ),
 ],
@@ -513,10 +619,10 @@ IconData icona,
 Color colore, {
 String? sottotitolo,
 VoidCallback? onModifica,
+bool larghezzaFissa = true,
+double dimensioneValore = 20,
 }) {
-return SizedBox(
-width: 270,
-child: Card(
+final contenuto = Card(
 elevation: 2,
 child: Padding(
 padding: const EdgeInsets.all(16),
@@ -535,7 +641,7 @@ Text(
 valore,
 overflow: TextOverflow.ellipsis,
 style: TextStyle(
-fontSize: 20,
+fontSize: dimensioneValore,
 fontWeight: FontWeight.bold,
 color: colore,
 ),
@@ -554,14 +660,14 @@ style: const TextStyle(fontSize: 11, color: Colors.black54),
 ),
 if (onModifica != null)
 IconButton(
-tooltip: 'Modifica budget previsto',
+tooltip: 'Modifica budget annuale',
 icon: const Icon(Icons.edit, size: 18, color: Colors.indigo),
 onPressed: onModifica,
 ),
 ],
 ),
 ),
-),
 );
+return larghezzaFissa ? SizedBox(width: 270, child: contenuto) : contenuto;
 }
 }
