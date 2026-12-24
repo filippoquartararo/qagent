@@ -33,7 +33,7 @@ class ParcoManutenzioniTabState extends State<ParcoManutenzioniTab> {
   String filtro = '';
   String filtroCategoria = 'TUTTE';
 
-  Future<void> apriDialogNuovaManutenzione() async {
+   Future<void> apriDialogNuovaManutenzione() async {
     if (widget.mezzi.isEmpty) return;
     String targaSel = '${widget.mezzi.first['targa']}';
     final fornitoreCtrl = TextEditingController();
@@ -42,11 +42,36 @@ class ParcoManutenzioniTabState extends State<ParcoManutenzioniTab> {
     DateTime dataInt = DateTime.now();
     final List<RigaVoceFattura> righe = [RigaVoceFattura()];
 
+    List<String> elencoFornitori = [];
+    try {
+      final resForn = await Supabase.instance.client
+          .from('automezzi_fornitori')
+          .select('nome')
+          .order('nome');
+      elencoFornitori = List<Map<String, dynamic>>.from(resForn)
+          .map((f) => '${f['nome'] ?? ''}'.trim().toUpperCase())
+          .where((n) => n.isNotEmpty)
+          .toList();
+    } catch (_) {}
+
+    if (!mounted) return;
+    if (elencoFornitori.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Inserisci prima almeno un fornitore in Anagrafiche -> Fornitori'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    String? fornitoreSel;
+
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) {
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setD) {
           final mezzoObj =
               widget.mezzi.firstWhere((m) => '${m['targa']}' == targaSel, orElse: () => {});
           final totFattura = righe.fold<double>(
@@ -92,7 +117,7 @@ class ParcoManutenzioniTabState extends State<ParcoManutenzioniTab> {
                                           overflow: TextOverflow.ellipsis),
                                     ))
                                 .toList(),
-                            onChanged: (v) => setD(() => targaSel = v ?? targaSel),
+                            onChanged: (String? v) => setD(() => targaSel = v ?? targaSel),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -122,10 +147,28 @@ class ParcoManutenzioniTabState extends State<ParcoManutenzioniTab> {
                       children: [
                         Expanded(
                           flex: 2,
-                          child: TextField(
-                            controller: fornitoreCtrl,
+                          child: DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            value: fornitoreSel,
+                            hint: const Text('Seleziona fornitore ufficiale *'),
                             decoration: const InputDecoration(
-                                labelText: 'Fornitore / Officina *', border: OutlineInputBorder()),
+                              labelText: 'Fornitore / Officina *',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: elencoFornitori
+                                .map(
+                                  (f) => DropdownMenuItem<String>(
+                                    value: f,
+                                    child: Text(f, overflow: TextOverflow.ellipsis),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (String? v) {
+                              setD(() {
+                                fornitoreSel = v;
+                                fornitoreCtrl.text = v ?? '';
+                              });
+                            },
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -198,17 +241,18 @@ class ParcoManutenzioniTabState extends State<ParcoManutenzioniTab> {
                                   DropdownMenuItem(value: 'PNEUMATICI', child: Text('Pneumatici')),
                                   DropdownMenuItem(value: 'SINISTRO', child: Text('Sinistro')),
                                 ],
-                                onChanged: (v) => setD(() => r.categoria = v ?? 'ORDINARIA'),
+                                onChanged: (String? v) =>
+                                    setD(() => r.categoria = v ?? 'ORDINARIA'),
                               ),
                             ),
                             const SizedBox(width: 8),
                             SizedBox(
                               width: 110,
-                              child: TextField(
-                                controller: r.importoCtrl,
-                                keyboardType: TextInputType.number,
-                                onChanged: (_) => setD(() {}),
-                                decoration: const InputDecoration(
+                                  child: TextField(
+                                  controller: r.importoCtrl,
+                                  keyboardType: TextInputType.number,
+                                  onChanged: (_) => setD(() {}),
+                                  decoration: const InputDecoration(
                                   labelText: 'Importo € *',
                                   border: OutlineInputBorder(),
                                   isDense: true,
