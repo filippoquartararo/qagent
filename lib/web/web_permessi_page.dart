@@ -791,7 +791,7 @@ return true;
 
     try {
       final response = await Supabase.instance.client.functions.invoke(
-        'aggiorna-utente',
+        'swift-processor',
         body: {
           'vecchia_email': vecchiaEmail,
           'nuova_email': nuovaEmail,
