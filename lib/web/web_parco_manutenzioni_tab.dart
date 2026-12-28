@@ -9,6 +9,7 @@ class ParcoManutenzioniTab extends StatefulWidget {
   final List<Map<String, dynamic>> manutenzioni;
   final bool puoScrivere;
   final VoidCallback onAggiorna;
+  
 
   const ParcoManutenzioniTab({
     super.key,
@@ -318,8 +319,9 @@ class ParcoManutenzioniTabState extends State<ParcoManutenzioniTab> {
       if (filtro.isNotEmpty) {
         final q = filtro.toLowerCase();
         final blob =
-            '${m['targa']} ${m['fornitore']} ${m['interventi']} ${m['assegnatario']} ${m['numero_fattura']}'
-                .toLowerCase();
+        '${m['targa']} ${m['fornitore']} ${m['interventi']} ${m['assegnatario']} ${m['numero_fattura']} ${m['km_intervento'] ?? ''}'
+        .toLowerCase();
+
         if (!blob.contains(q)) return false;
       }
       return true;
@@ -382,6 +384,8 @@ class ParcoManutenzioniTabState extends State<ParcoManutenzioniTab> {
               ColonnaTabella(titolo: 'FORNITORE', larghezza: 210, chiaveSort: 'fornitore'),
               ColonnaTabella(titolo: 'FATTURA', larghezza: 100, chiaveSort: 'numero_fattura'),
               ColonnaTabella(titolo: 'INTERVENTO', larghezza: 290, chiaveSort: 'interventi'),
+              ColonnaTabella(titolo: 'KM', larghezza: 90, chiaveSort: 'km_intervento', numerica: true),
+
               ColonnaTabella(titolo: 'CATEGORIA', larghezza: 120, chiaveSort: 'categoria_spesa'),
               ColonnaTabella(
                   titolo: 'IMPORTO €', larghezza: 110, chiaveSort: 'importo', numerica: true),
@@ -389,13 +393,13 @@ class ParcoManutenzioniTabState extends State<ParcoManutenzioniTab> {
             dati: filtrate,
             buildCelle: (m) => [
               Text('${m['data_intervento'] ?? '-'}', style: const TextStyle(fontSize: 12)),
-              Text('${m['targa'] ?? '-'}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              Text('${m['targa'] ?? '-'}',style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
               Text('${m['mezzo'] ?? '-'}', style: const TextStyle(fontSize: 12)),
               Text('${m['assegnatario'] ?? '-'}', style: const TextStyle(fontSize: 12)),
               Text('${m['fornitore'] ?? '-'}', style: const TextStyle(fontSize: 12)),
               Text('${m['numero_fattura'] ?? '-'}', style: const TextStyle(fontSize: 12)),
               Text('${m['interventi'] ?? '-'}', style: const TextStyle(fontSize: 12)),
+              Text(m['km_intervento'] != null ? '${m['km_intervento']}' : '-', style: const TextStyle(fontSize: 12)),
               Text('${m['categoria_spesa'] ?? '-'}', style: const TextStyle(fontSize: 12)),
               Text('€ ${(double.tryParse('${m['importo'] ?? 0}') ?? 0).toStringAsFixed(2)}',
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
