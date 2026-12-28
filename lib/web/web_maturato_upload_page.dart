@@ -161,11 +161,11 @@ class _WebMaturatoUploadPageState extends State<WebMaturatoUploadPage> {
 
       final utentiRes = await _supabase
           .from('utenti_autorizzazioni')
-          .select('nome_completa, email');
+          .select('nome_completo, email');
 
       final mappaEmailPerNome = <String, String>{};
       for (final u in List<Map<String, dynamic>>.from(utentiRes)) {
-        final nome = (u['nome_completa'] ?? '').toString();
+        final nome = (u['nome_completo'] ?? '').toString();
         final email = (u['email'] ?? '').toString().trim();
         if (nome.trim().isNotEmpty && email.isNotEmpty) {
           mappaEmailPerNome[_normalizzaTesto(nome)] = email;
@@ -327,7 +327,7 @@ children: [
 const Text(
 'Esporta il foglio Excel come "CSV UTF-8" e caricalo qui. '
 'La colonna "Esattore di Rif." viene abbinata automaticamente a '
-'utenti_autorizzazioni.nome_completa.',
+'utenti_autorizzazioni.nome_completo.',
 style: TextStyle(fontSize: 14),
 ),
 const SizedBox(height: 16),

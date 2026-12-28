@@ -113779,12 +113779,12 @@ h=B.c.nz(";",b5).gB(0)>=B.c.nz(",",b5).gB(0)?";":","
 g=n.au5(j,h)
 if(J.bj(g)<2){b4=A.dG("Il file CSV non contiene righe di dati oltre all'intestazione.")
 throw A.f(b4)}s=9
-return A.k(n.d.aq("utenti_autorizzazioni").hq(0,"nome_completa, email"),$async$uj)
+return A.k(n.d.aq("utenti_autorizzazioni").hq(0,"nome_completo, email"),$async$uj)
 case 9:f=c7
 b5=t.N
 e=A.w(b5,b5)
 for(b6=A.bC(f,!0,t.P),b7=b6.length,b8=0;b8<b7;++b8){d=b6[b8]
-b9=J.N(d,"nome_completa")
+b9=J.N(d,"nome_completo")
 c=J.bB(b9==null?"":b9)
 b9=J.N(d,"email")
 b=B.c.M(J.bB(b9==null?"":b9))
@@ -125922,7 +125922,7 @@ B.acc=new A.K("Abilita login da PC",null,null,null,null,null,null,null,null,null
 B.acd=new A.K("Cambia",null,B.aw,null,null,null,null,null,null,null)
 B.acf=new A.K("Elimina Documento",null,null,null,null,null,null,null,null,null)
 B.a7Z=new A.y(!0,null,null,null,null,null,14,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-B.ach=new A.K('Esporta il foglio Excel come "CSV UTF-8" e caricalo qui. La colonna "Esattore di Rif." viene abbinata automaticamente a utenti_autorizzazioni.nome_completa.',null,B.a7Z,null,null,null,null,null,null,null)
+B.ach=new A.K('Esporta il foglio Excel come "CSV UTF-8" e caricalo qui. La colonna "Esattore di Rif." viene abbinata automaticamente a utenti_autorizzazioni.nome_completo.',null,B.a7Z,null,null,null,null,null,null,null)
 B.aci=new A.K("Abilita Accesso App Mobile",null,null,null,null,null,null,null,null,null)
 B.acj=new A.K("Elimina Verbale DR 31",null,null,null,null,null,null,null,null,null)
 B.ack=new A.K("CHIUDI NC",null,null,null,null,null,null,null,null,null)
