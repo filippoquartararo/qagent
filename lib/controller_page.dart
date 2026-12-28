@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'main.dart';
 import 'mobile/documenti_aziendali_page.dart';
+import 'mobile/maturato_page.dart';
 import 'mobile/mio_automezzo_page.dart';
 import 'mobile/modulo_awp_page.dart';
 import 'mobile/modulo_dr15_page.dart';
@@ -229,6 +230,15 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
                       ),
                     );
                   }),
+                  moduloCard('Maturato', Icons.payments, Colors.green, () {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (BuildContext ctx) => const MaturatoPage(),
+    ),
+  );
+}),
+
                 if (puoDocumenti)
                   moduloCard('Documenti & Procedure', Icons.picture_as_pdf, Colors.redAccent, () {
                     Navigator.push(

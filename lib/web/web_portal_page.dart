@@ -12,6 +12,9 @@ import 'web_dr31_archivio_page.dart';
 import 'web_documenti_page.dart';
 import 'web_anagrafica_clienti_page.dart';
 import 'web_anagrafica_fornitori_page.dart';
+import 'web_anagrafica_fornitori_page.dart';
+import 'web_maturato_upload_page.dart';
+
 
 
 
@@ -355,6 +358,13 @@ voceMenu(
     codice: 'anag_fornitori',
     isSottoVoce: true),
 
+voceMenu(
+  icona: Icons.payments,
+  titolo: 'Caricamento Maturato',
+  codice: 'maturato_upload',
+  coloreIcona: Colors.green,
+),
+
 
 if (livello('perm_documenti') != 'nessuno')
   voceMenu(
@@ -397,6 +407,9 @@ child: RegiaDomandeWeb(),
     ? const WebAnagraficaClientiPage()
 : sezione == 'anag_fornitori'
     ? const WebAnagraficaFornitoriPage()
+
+: sezione == 'maturato_upload'
+    ? const WebMaturatoUploadPage()
 
 
 : sezione == 'documenti'
