@@ -1,5 +1,5 @@
 // ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
+import 'package:file_picker/file_picker.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -97,56 +97,37 @@ class WebDocumentiPageState extends State<WebDocumentiPage> {
     return pulita;
   }
 
-  void scegliPdfDaPc() {
-    final input = html.FileUploadInputElement()
-      ..accept = '.pdf,application/pdf'
-      ..style.display = 'none';
-    html.document.body?.append(input);
+  Future<void> scegliPdfDaPc() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+    );
+    if (files.isEmpty) return;
 
-    input.onChange.listen((_) {
-      final files = input.files;
-      if (files == null || files.isEmpty) {
-        input.remove();
-        return;
+    final file = files.first;
+    final letti = await file.readAsBytes();
+
+    if (!mounted) return;
+    if (letti.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossibile leggere il file PDF selezionato'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    setState(() {
+      nomeFileScelto = file.name;
+      bytesFileScelto = Uint8List.fromList(letti);
+      if (titoloCtrl.text.trim().isEmpty) {
+        titoloCtrl.text =
+            file.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
       }
-      final file = files.first;
-      final reader = html.FileReader();
-      reader.onLoadEnd.listen((_) {
-        final result = reader.result;
-        Uint8List? letti;
-        if (result is Uint8List) {
-          letti = result;
-        } else if (result is ByteBuffer) {
-          letti = result.asUint8List();
-        } else if (result is List<int>) {
-          letti = Uint8List.fromList(result);
-        }
-        input.remove();
-
-        if (!mounted) return;
-        if (letti == null || letti.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Impossibile leggere il file PDF selezionato'),
-              backgroundColor: Colors.red,
-            ),
-          );
-          return;
-        }
-        setState(() {
-          nomeFileScelto = file.name;
-          bytesFileScelto = letti;
-          if (titoloCtrl.text.trim().isEmpty) {
-            titoloCtrl.text =
-                file.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
-          }
-        });
-      });
-      reader.readAsArrayBuffer(file);
     });
-
-    input.click();
   }
+
+
 
   Future<void> pubblicaPdf() async {
     final titolo = titoloCtrl.text.trim();

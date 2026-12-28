@@ -29,6 +29,15 @@ class _WebMaturatoUploadPageState extends State<WebMaturatoUploadPage> {
         .replaceAll(RegExp(r'\s+'), ' ');
   }
 
+  String _chiaveParoleOrdinate(String valore) {
+    final parole = _normalizzaTesto(valore)
+        .split(' ')
+        .where((p) => p.isNotEmpty)
+        .toList()
+      ..sort();
+    return parole.join(' ');
+  }
+
   String _normalizzaHeader(String valore) {
     return valore
         .replaceAll('\uFEFF', '')
@@ -163,12 +172,14 @@ class _WebMaturatoUploadPageState extends State<WebMaturatoUploadPage> {
           .from('utenti_autorizzazioni')
           .select('nome_completo, email');
 
-      final mappaEmailPerNome = <String, String>{};
+      final mappaEsatta = <String, String>{};
+      final mappaParoleOrdinate = <String, String>{};
       for (final u in List<Map<String, dynamic>>.from(utentiRes)) {
         final nome = (u['nome_completo'] ?? '').toString();
         final email = (u['email'] ?? '').toString().trim();
         if (nome.trim().isNotEmpty && email.isNotEmpty) {
-          mappaEmailPerNome[_normalizzaTesto(nome)] = email;
+          mappaEsatta[_normalizzaTesto(nome)] = email;
+          mappaParoleOrdinate[_chiaveParoleOrdinate(nome)] = email;
         }
       }
 
@@ -206,7 +217,8 @@ class _WebMaturatoUploadPageState extends State<WebMaturatoUploadPage> {
 
         final emailAbbinata = esattoreRif.isEmpty
             ? null
-            : mappaEmailPerNome[_normalizzaTesto(esattoreRif)];
+            : (mappaEsatta[_normalizzaTesto(esattoreRif)] ??
+                mappaParoleOrdinate[_chiaveParoleOrdinate(esattoreRif)]);
 
         if (emailAbbinata != null && emailAbbinata.isNotEmpty) {
           abbinati++;
@@ -296,23 +308,21 @@ class _WebMaturatoUploadPageState extends State<WebMaturatoUploadPage> {
     } catch (e) {
       setState(() {
         _errore = true;
-        _messaggioStato = 'Errore durante il salvataggio su Supabase: $e';
-        _caricamento = false;
-      });
-    }
-  }
-
-  String _formatEuro(num valore) {
-    final negativo = valore < 0;
-    final parti = valore.abs().toStringAsFixed(2).split('.');
-    final intero = parti[0].replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]}.',
-    );
-    return '${negativo ? '-' : ''}€ $intero,${parti[1]}';
-  }
-
-  @override
+_messaggioStato = 'Errore durante il salvataggio su Supabase: $e';
+_caricamento = false;
+});
+}
+}
+String _formatEuro(num valore) {
+final negativo = valore < 0;
+final parti = valore.abs().toStringAsFixed(2).split('.');
+final intero = parti[0].replaceAllMapped(
+RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+(m) => '${m[1]}.',
+);
+return '${negativo ? '-' : ''}€ $intero,${parti[1]}';
+}
+@override
 Widget build(BuildContext context) {
 final anteprima = _righePronte.take(25).toList();
 return Scaffold(
@@ -327,7 +337,7 @@ children: [
 const Text(
 'Esporta il foglio Excel come "CSV UTF-8" e caricalo qui. '
 'La colonna "Esattore di Rif." viene abbinata automaticamente a '
-'utenti_autorizzazioni.nome_completo.',
+'utenti_autorizzazioni.nome_completo (anche con Nome e Cognome invertiti).',
 style: TextStyle(fontSize: 14),
 ),
 const SizedBox(height: 16),

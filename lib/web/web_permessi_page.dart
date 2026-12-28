@@ -713,6 +713,127 @@ return false;
 return true;
 }).toList();
 }
+  Future<void> modificaUtente(Map<String, dynamic> utente) async {
+    final vecchiaEmail = '${utente['email'] ?? ''}'.trim();
+    final nomeCtrl =
+        TextEditingController(text: '${utente['nome_completo'] ?? ''}'.trim());
+    final emailCtrl = TextEditingController(text: vecchiaEmail);
+    final passwordCtrl = TextEditingController();
+
+    final salva = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Modifica anagrafica utente'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nomeCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Nome completo',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: emailCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Email di accesso',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: passwordCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Nuova password (lascia vuoto per non cambiarla)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('ANNULLA'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.save),
+            label: const Text('SALVA'),
+          ),
+        ],
+      ),
+    );
+
+    final nuovoNome = nomeCtrl.text.trim();
+    final nuovaEmail = emailCtrl.text.trim().toLowerCase();
+    final nuovaPassword = passwordCtrl.text;
+    nomeCtrl.dispose();
+    emailCtrl.dispose();
+    passwordCtrl.dispose();
+
+    if (salva != true) return;
+    if (nuovoNome.isEmpty || nuovaEmail.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nome completo ed email sono obbligatori.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'aggiorna-utente',
+        body: {
+          'vecchia_email': vecchiaEmail,
+          'nuova_email': nuovaEmail,
+          'nome_completo': nuovoNome,
+          'nuova_password': nuovaPassword,
+        },
+      );
+      final data = response.data;
+      if (response.status != 200 || (data is Map && data['error'] != null)) {
+        throw Exception(
+          data is Map ? data['error'] : 'Errore ${response.status}',
+        );
+      }
+
+      if (!mounted) return;
+      setState(() {
+        final idx = utenti.indexWhere((u) => u['id'] == utente['id']);
+        if (idx != -1) {
+          utenti[idx] = {
+            ...utenti[idx],
+            'nome_completo': nuovoNome,
+            'email': nuovaEmail,
+          };
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Anagrafica di $nuovoNome aggiornata.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Errore modifica utente: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
 @override
 Widget build(BuildContext context) {
 if (loading) return const Center(child: CircularProgressIndicator());
@@ -920,6 +1041,13 @@ onPressed: () => modificaTelefonoDialog(u),
 icon: const Icon(Icons.phone, size: 18),
 label: Text('Tel: ${u['telefono'] ?? 'Aggiungi'}'),
 ),
+OutlinedButton.icon(
+  style: OutlinedButton.styleFrom(foregroundColor: Colors.indigo),
+  onPressed: () => modificaUtente(u),
+  icon: const Icon(Icons.edit, size: 18),
+  label: const Text('Modifica'),
+),
+
 OutlinedButton.icon(
 style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
 onPressed: () => confermaEliminaUtente(u),
