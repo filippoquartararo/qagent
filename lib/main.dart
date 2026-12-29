@@ -1,3 +1,4 @@
+import 'app_version.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'controller_page.dart';
@@ -353,6 +354,11 @@ const SizedBox(height: 28),
 buildCampiAccesso(
 testoBottone: 'ACCEDI A QAGENT',
 coloreBottone: Colors.indigo,
+),
+const SizedBox(height: 16),
+const Text(
+kAppVersion,
+style: TextStyle(fontSize: 12, color: Colors.grey),
 ),
 ],
 ),
