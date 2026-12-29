@@ -7,6 +7,7 @@ import 'mobile/mio_automezzo_page.dart';
 import 'mobile/modulo_awp_page.dart';
 import 'mobile/modulo_dr15_page.dart';
 import 'mobile/modulo_esercente_page.dart';
+import 'mobile/non_conformita_esattore_page.dart';
 import 'mobile/riepilogo_giornata_page.dart';
 import 'moduli_cassa_mezzi.dart';
 
@@ -43,6 +44,16 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
     return (mese: mese, anno: anno);
   }
 
+  Future<Map<String, dynamic>?> caricaPermessiMaturato() async {
+    final email = Supabase.instance.client.auth.currentUser?.email?.trim() ?? '';
+    if (email.isEmpty) return null;
+    return Supabase.instance.client
+        .from('utenti_autorizzazioni')
+        .select('is_super_admin, puo_vedere_maturato, puo_caricare_maturato')
+        .ilike('email', email)
+        .maybeSingle();
+  }
+
   Future<void> verificaPromemoriaKmAllAvvio() async {
     final oggi = DateTime.now();
     if (!isFinestraKmValida(oggi)) return;
@@ -53,7 +64,7 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
       final resMezzi = await db.from('parco_automezzi').select().order('targa');
       final listaMezzi = List<Map<String, dynamic>>.from(resMezzi);
 
-      final mieiVeicoli = <Map<String, dynamic>>[];
+      final mieiVeicoli = List<Map<String, dynamic>>.empty(growable: true);
       for (final m in listaMezzi) {
         final u1 = '${m['utilizzatore'] ?? ''}'.trim().toUpperCase();
         final u2 = '${m['assegnatario'] ?? ''}'.trim().toUpperCase();
@@ -103,7 +114,7 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Veicolo ${mezzo['targa']} (${'${mezzo['marca'] ?? ''} ${mezzo['modello'] ?? ''}'.trim()}): inserisci i chilometri del mese $meseRif/$annoRif. L\'avviso riapparirà finché il dato non viene inviato.',
+                "Veicolo ${mezzo['targa']} (${'${mezzo['marca'] ?? ''} ${mezzo['modello'] ?? ''}'.trim()}): inserisci i chilometri del mese $meseRif/$annoRif. L'avviso riapparirà finché il dato non viene inviato.",
               ),
               const SizedBox(height: 12),
               TextField(
@@ -140,6 +151,8 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
                       }
                       setDialogState(() => salvataggio = true);
                       try {
+                        final nav = Navigator.of(ctx);
+                        final messenger = ScaffoldMessenger.of(this.context);
                         await Supabase.instance.client
                             .from('automezzi_rilevazioni_mensili')
                             .insert({
@@ -150,8 +163,8 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
                           'driver': widget.nomeController.trim().toUpperCase(),
                         });
                         if (!mounted) return;
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(this.context).showSnackBar(
+                        nav.pop();
+                        messenger.showSnackBar(
                           SnackBar(
                             content: Text(
                               'Km salvati per ${mezzo['targa']} ($meseRif/$annoRif)!',
@@ -193,10 +206,10 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
             tooltip: 'Esci',
             icon: const Icon(Icons.logout),
             onPressed: () async {
+              final nav = Navigator.of(context);
               await Supabase.instance.client.auth.signOut();
-              if (!context.mounted) return;
-              Navigator.pushReplacement(
-                context,
+              if (!mounted) return;
+              nav.pushReplacement(
                 MaterialPageRoute(builder: (BuildContext ctx) => const LoginUnicoPage()),
               );
             },
@@ -206,82 +219,80 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
         children: [
-          if (puoAutomezzo || puoDocumenti) ...[
-            const Text(
-              'AREA PERSONALE & FLOTTA',
-              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal, fontSize: 15),
-            ),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.05,
-              children: [
-                if (puoAutomezzo)
-                  moduloCard('Il Mio Automezzo', Icons.directions_car_filled, Colors.teal, () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (BuildContext ctx) =>
-                            MioAutomezzoPage(nomeOperatore: widget.nomeController),
-                      ),
-                    );
-                  }),
-                  
-                 FutureBuilder<Map<String, dynamic>?>(
-                  future: Supabase.instance.client.auth.currentUser?.email == null
-                      ? Future.value(null)
-                      : Supabase.instance.client
-                          .from('utenti_autorizzazioni')
-                          .select('is_super_admin, puo_vedere_maturato, puo_caricare_maturato')
-                          .ilike('email', Supabase.instance.client.auth.currentUser!.email!.trim())
-                          .maybeSingle(),
-                  builder: (context, snap) {
-                    final perm = snap.data;
-                    final puoVedereMaturato = perm != null &&
-                        (perm['is_super_admin'] == true ||
-                            perm['puo_vedere_maturato'] == true ||
-                            perm['puo_caricare_maturato'] == true);
-                    if (!puoVedereMaturato) return const SizedBox.shrink();
-                    return moduloCard('Maturato', Icons.payments, Colors.green, () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (BuildContext ctx) => const MaturatoPage(),
-                        ),
-                      );
-                    });
-                  },
-                ),
-                
-
-                if (puoDocumenti)
-                  moduloCard('Documenti & Procedure', Icons.picture_as_pdf, Colors.redAccent, () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (BuildContext ctx) => const DocumentiAziendaliPage(),
-                      ),
-                    );
-                  }),
-                  
-              ],
-            ),
-            const SizedBox(height: 20),
-          ],
-          if (puoControlli) ...[
-            const Text(
-              'MODULI DI CONTROLLO OPERATIVO',
-              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.indigo, fontSize: 15),
-            ),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+          const Text(
+            'AREA PERSONALE & FLOTTA',
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal, fontSize: 15),
+          ),
+          const SizedBox(height: 12),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.05,
+            children: [
+              moduloCard('Non Conformità', Icons.report_problem, Colors.red, () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (BuildContext ctx) => NonConformitaEsattorePage(
+                      nomeEsattore: widget.nomeController,
+                    ),
+                  ),
+                );
+              }),
+              if (puoAutomezzo)
+                moduloCard('Il Mio Automezzo', Icons.directions_car_filled, Colors.teal, () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (BuildContext ctx) =>
+                          MioAutomezzoPage(nomeOperatore: widget.nomeController),
+                    ),
+                  );
+                }),
+                FutureBuilder<Map<String, dynamic>?>(
+future: caricaPermessiMaturato(),
+builder: (BuildContext context, AsyncSnapshot<Map<String, dynamic>?> snap) {
+final perm = snap.data;
+final puoVedereMaturato = perm != null &&
+(perm['is_super_admin'] == true ||
+perm['puo_vedere_maturato'] == true ||
+perm['puo_caricare_maturato'] == true);
+if (!puoVedereMaturato) return const SizedBox.shrink();
+return moduloCard('Maturato', Icons.payments, Colors.green, () {
+Navigator.push(
+context,
+MaterialPageRoute(
+builder: (BuildContext ctx) => const MaturatoPage(),
+),
+);
+});
+},
+),
+if (puoDocumenti)
+moduloCard('Documenti & Procedure', Icons.picture_as_pdf, Colors.redAccent, () {
+Navigator.push(
+context,
+MaterialPageRoute(
+builder: (BuildContext ctx) => const DocumentiAziendaliPage(),
+),
+);
+}),
+],
+),
+const SizedBox(height: 20),
+if (puoControlli) ...[
+const Text(
+'MODULI DI CONTROLLO OPERATIVO',
+style: TextStyle(fontWeight: FontWeight.bold, color: Colors.indigo, fontSize: 15),
+),
+const SizedBox(height: 12),
+GridView.count(
+crossAxisCount: 2,
+shrinkWrap: true,
+physics: const NeverScrollableScrollPhysics(),
 mainAxisSpacing: 12,
 crossAxisSpacing: 12,
 childAspectRatio: 1.05,
@@ -358,7 +369,7 @@ child: Column(
 mainAxisAlignment: MainAxisAlignment.center,
 children: [
 CircleAvatar(
-backgroundColor: colore.withOpacity(0.15),
+backgroundColor: colore.withValues(alpha: 0.15),
 radius: 22,
 child: Icon(icona, color: colore, size: 26),
 ),
