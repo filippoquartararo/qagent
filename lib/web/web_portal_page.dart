@@ -548,7 +548,12 @@ livello('perm_fondo_cassa') ==
 'scrittura',
 )
 : DashboardGraficiMezzi(
-mezzi: mezzi),
+  mezzi: mezzi,
+  vediMaturato: isSuperAdmin || livello('perm_dash_maturato') != 'nessuno',
+  vediParco: isSuperAdmin || livello('perm_dash_parco_mezzi') != 'nessuno',
+  vediControlli: isSuperAdmin || livello('perm_dash_controlli') != 'nessuno',
+)
+,
 ),
 ],
 ),

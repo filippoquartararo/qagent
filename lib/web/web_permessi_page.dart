@@ -18,6 +18,9 @@ class GestionePermessiPageState extends State<GestionePermessiPage> {
 
   final Map<String, String> sezioniWeb = {
     'perm_dashboard': 'Dashboard & Grafici',
+    'perm_dash_maturato': 'Dashboard • Riepilogo Maturato',
+    'perm_dash_parco_mezzi': 'Dashboard • Parco Mezzi & Manutenzioni',
+    'perm_dash_controlli': 'Dashboard • Controlli Operativi',
     'perm_parco_mezzi': 'Automezzi • Parco, Assegnazioni, Km & Manutenzioni',
     'perm_automezzi': 'Automezzi • Verbali Controllo App',
     'perm_controlli_locali': 'Controlli • Esercenti & AWP',
