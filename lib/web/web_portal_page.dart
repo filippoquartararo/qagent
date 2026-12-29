@@ -25,7 +25,7 @@ class WebPortalPage extends StatefulWidget {
 class WebPortalPageState extends State<WebPortalPage> {
   String sezione = 'dashboard';
   bool menuAperto = true;
-  List<Map<String, dynamic>> mezzi = List.empty();
+  List<Map<String, dynamic>> mezzi = List<Map<String, dynamic>>.empty();
   String filtroRicerca = '';
   bool loading = false;
 
@@ -60,7 +60,7 @@ class WebPortalPageState extends State<WebPortalPage> {
   List<Map<String, dynamic>> get mezziFiltrati {
     if (filtroRicerca.trim().isEmpty) return mezzi;
     final q = filtroRicerca.toLowerCase();
-    return mezzi.where((m) {
+    return mezzi.where((Map<String, dynamic> m) {
       final targa = (m['targa'] ?? '').toString().toLowerCase();
       final driver = (m['driver'] ?? '').toString().toLowerCase();
       return targa.contains(q) || driver.contains(q);
@@ -69,7 +69,7 @@ class WebPortalPageState extends State<WebPortalPage> {
 
   void copiaCsv() {
     final buf = StringBuffer('ID;Data;Targa;Driver;Km;Cabina;Vano;Carrozzeria;Danni;Pneumatici\n');
-    for (var m in mezziFiltrati) {
+    for (final m in mezziFiltrati) {
       buf.writeln(
           '${m['id']};${m['informazioni_cronologiche']};${m['targa']};${m['driver']};${m['km']};${m['stato_cabina']};${m['vano_carico']};${m['carrozzeria']};${m['descrizione_danni_carrozzeria']};${m['pneumatici']}');
     }
@@ -83,21 +83,21 @@ class WebPortalPageState extends State<WebPortalPage> {
     final righeFoto = (m['foto_urls'] ?? '')
         .toString()
         .split(RegExp(r'[,\n]'))
-        .map((r) => r.trim())
-        .where((r) => r.contains('http'))
+        .map((String r) => r.trim())
+        .where((String r) => r.contains('http'))
         .toList();
     final firma = (m['firma_driver_url'] ?? '').toString();
 
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (BuildContext dialogCtx) => AlertDialog(
         title: Text('Verbale #${m['id']} • ${m['targa']} (${m['driver']})'),
         content: SizedBox(
           width: 680,
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: <Widget>[
                 Text(
                     'Data: ${m['informazioni_cronologiche']} | Km: ${m['km']} | Gomme: ${m['pneumatici']}'),
                 Text(
@@ -111,11 +111,11 @@ class WebPortalPageState extends State<WebPortalPage> {
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
-                  children: righeFoto.map((r) {
+                  children: righeFoto.map<Widget>((String r) {
                     final idx = r.indexOf('http');
                     final lbl = idx > 2 ? r.substring(0, idx - 2) : 'Foto';
                     return Column(
-                      children: [
+                      children: <Widget>[
                         Text(lbl,
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                         InkWell(
@@ -131,7 +131,7 @@ class WebPortalPageState extends State<WebPortalPage> {
                     );
                   }).toList(),
                 ),
-                if (firma.startsWith('http')) ...[
+                if (firma.startsWith('http')) ...<Widget>[
                   const SizedBox(height: 12),
                   const Text('Firma Driver:', style: TextStyle(fontWeight: FontWeight.bold)),
                   InkWell(
@@ -147,8 +147,8 @@ class WebPortalPageState extends State<WebPortalPage> {
             ),
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('CHIUDI'))
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('CHIUDI'))
         ],
       ),
     );
@@ -208,7 +208,7 @@ class WebPortalPageState extends State<WebPortalPage> {
         title: Text('QAgent Web • ${widget.profiloUtente['nome_completo']}'),
         backgroundColor: Colors.indigo.shade900,
         foregroundColor: Colors.white,
-        actions: [
+        actions: <Widget>[
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () async {
@@ -216,19 +216,19 @@ class WebPortalPageState extends State<WebPortalPage> {
               await Supabase.instance.client.auth.signOut();
               if (!mounted) return;
               navigator.pushReplacement(
-                  MaterialPageRoute(builder: (_) => const LoginUnicoPage()));
+                  MaterialPageRoute<void>(builder: (BuildContext ctx) => const LoginUnicoPage()));
             },
           )
         ],
       ),
       body: Row(
-        children: [
+        children: <Widget>[
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: menuAperto ? 255 : 64,
             color: Colors.grey.shade100,
             child: ListView(
-              children: [
+              children: <Widget>[
                 if (livello('perm_dashboard') != 'nessuno')
                   voceMenu(
                       icona: Icons.analytics, titolo: 'Dashboard & Grafici', codice: 'dashboard'),
@@ -239,16 +239,16 @@ class WebPortalPageState extends State<WebPortalPage> {
                           title: const Text('Automezzi',
                               style: TextStyle(fontWeight: FontWeight.w600)),
                           initiallyExpanded: sezione.startsWith('mezzi_'),
-                          children: [
-                            if (livello('perm_parco_mezzi') != 'nessuno') ...[
+                          children: <Widget>[
+                            if (livello('perm_parco_mezzi') != 'nessuno') ...<Widget>[
                               voceMenu(
                                   icona: Icons.directions_car,
                                   titolo: 'Anagrafica Automezzi',
                                   codice: 'mezzi_anagrafica',
-                                  isSottoVoce: true),
-                              voceMenu(
-                                  icona: Icons.history,
-                                  titolo: 'Assegnazioni & Storico',
+isSottoVoce: true),
+voceMenu(
+icona: Icons.history,
+titolo: 'Assegnazioni & Storico',
 codice: 'mezzi_assegnazioni',
 isSottoVoce: true),
 voceMenu(
@@ -430,6 +430,7 @@ titolo: 'Controlli Esercenti',
 tabella: 'controllo_esercente',
 colonne: const [
 'id',
+'created_at',
 'data_controllo',
 'operatore',
 'filiale',
@@ -458,6 +459,7 @@ titolo: 'Controlli AWP',
 tabella: 'controllo_awp',
 colonne: const [
 'id',
+'created_at',
 'data_controllo',
 'operatore',
 'filiale',
@@ -496,6 +498,7 @@ tabella:
 'intervista_soddisfazione',
 colonne: const [
 'id',
+'created_at',
 'operatore',
 'codice_cliente',
 'nome_locale',
@@ -524,6 +527,7 @@ tabella:
 'verifica_fondo_cassa',
 colonne: const [
 'id',
+'created_at',
 'operatore',
 'filiale',
 'nome_esattore_cassiere',
@@ -551,9 +555,10 @@ mezzi: mezzi),
 );
 }
 Widget buildTabellaAutomezzi() {
-const List larghezze = [125.0, 90.0, 145.0, 75.0, 110.0, 105.0];
-const List titoli = ['Data', 'Targa', 'Driver', 'Km', 'Carrozzeria', 'Azioni'];
-final double larghezzaTotale = larghezze.fold(0.0, (a, b) => a + b);
+const List<double> larghezze = [125.0, 90.0, 145.0, 75.0, 110.0, 105.0];
+const List<String> titoli = ['Data', 'Targa', 'Driver', 'Km', 'Carrozzeria', 'Azioni'];
+final double larghezzaTotale = larghezze.fold<double>(0.0, (double a, double b) => a + b);
+
 return Padding(
 padding: const EdgeInsets.all(16),
 child: Column(
@@ -569,7 +574,7 @@ prefixIcon: Icon(Icons.search),
 border: OutlineInputBorder(),
 isDense: true,
 ),
-onChanged: (v) => setState(() => filtroRicerca = v),
+onChanged: (String v) => setState(() => filtroRicerca = v),
 ),
 ),
 const SizedBox(width: 12),
@@ -593,7 +598,7 @@ Container(
 color: Colors.indigo.shade50,
 padding: const EdgeInsets.symmetric(vertical: 8),
 child: Row(
-children: List.generate(titoli.length, (i) {
+children: List.generate(titoli.length, (int i) {
 return SizedBox(
 width: larghezze.elementAt(i),
 child: Padding(
@@ -614,8 +619,9 @@ const Divider(height: 1),
 Expanded(
 child: ListView.separated(
 itemCount: mezziFiltrati.length,
-separatorBuilder: (context, index) => const Divider(height: 1),
-itemBuilder: (context, idx) {
+separatorBuilder: (BuildContext context, int index) =>
+const Divider(height: 1),
+itemBuilder: (BuildContext context, int idx) {
 final m = mezziFiltrati.elementAt(idx);
 final danni = (m['descrizione_danni_carrozzeria'] ?? '')
 .toString()

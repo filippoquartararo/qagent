@@ -16,12 +16,32 @@ class NonConformitaEsattorePage extends StatefulWidget {
 class NonConformitaEsattorePageState extends State<NonConformitaEsattorePage> {
   bool caricamento = true;
   String? errore;
-  List<Map<String, dynamic>> elenco = List.empty();
+  List<Map<String, dynamic>> elenco = List<Map<String, dynamic>>.empty();
 
   @override
   void initState() {
     super.initState();
     caricaNonConformita();
+  }
+
+  String normalizzaParoleOrdinate(String testo) {
+    final parti = testo
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^A-Z0-9]+'), ' ')
+        .trim()
+        .split(' ')
+        .where((String p) => p.isNotEmpty)
+        .toList();
+    parti.sort();
+    return parti.join(' ');
+  }
+
+  bool corrispondeEsattore(String assegnato, String utente) {
+    final a = assegnato.trim().toUpperCase();
+    final u = utente.trim().toUpperCase();
+    if (a.isEmpty || u.isEmpty) return false;
+    if (a == u) return true;
+    return normalizzaParoleOrdinate(a) == normalizzaParoleOrdinate(u);
   }
 
   Future<void> caricaNonConformita() async {
@@ -30,17 +50,25 @@ class NonConformitaEsattorePageState extends State<NonConformitaEsattorePage> {
       errore = null;
     });
     try {
-      final nomePulito = widget.nomeEsattore.trim();
       final res = await Supabase.instance.client
           .from('non_conformita')
           .select()
-          .ilike('esattore_assegnato', nomePulito)
           .neq('stato', 'CHIUSA')
           .order('created_at', ascending: false);
 
+      final tutte = List<Map<String, dynamic>>.from(res);
+      final filtrate = tutte
+          .where(
+            (Map<String, dynamic> nc) => corrispondeEsattore(
+              '${nc['esattore_assegnato'] ?? ''}',
+              widget.nomeEsattore,
+            ),
+          )
+          .toList();
+
       if (!mounted) return;
       setState(() {
-        elenco = List<Map<String, dynamic>>.from(res);
+        elenco = filtrate;
         caricamento = false;
       });
     } catch (e) {
@@ -56,7 +84,12 @@ class NonConformitaEsattorePageState extends State<NonConformitaEsattorePage> {
     final parsed = DateTime.tryParse('${valore ?? ''}');
     if (parsed == null) return '-';
     final loc = parsed.toLocal();
-    return '${loc.day.toString().padLeft(2, '0')}/${loc.month.toString().padLeft(2, '0')}';
+    final g = loc.day.toString().padLeft(2, '0');
+    final m = loc.month.toString().padLeft(2, '0');
+    final a = loc.year.toString();
+    final h = loc.hour.toString().padLeft(2, '0');
+    final min = loc.minute.toString().padLeft(2, '0');
+    return '$g/$m/$a\n$h.$min';
   }
 
   Future<void> apriSchedaIntervento(Map<String, dynamic> nc) async {
@@ -86,7 +119,7 @@ class NonConformitaEsattorePageState extends State<NonConformitaEsattorePage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+                children: <Widget>[
                   Text(
                     '${nc['nome_locale'] ?? nc['codice_cliente'] ?? 'Locale'}',
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -131,7 +164,7 @@ class NonConformitaEsattorePageState extends State<NonConformitaEsattorePage> {
                     value: sceltaFlag == 'CHIUSURA',
                     onChanged: invio
                         ? null
-                        : (_) => setSheetState(() => sceltaFlag = 'CHIUSURA'),
+                        : (bool? v) => setSheetState(() => sceltaFlag = 'CHIUSURA'),
                   ),
                   CheckboxListTile(
                     dense: true,
@@ -143,7 +176,7 @@ class NonConformitaEsattorePageState extends State<NonConformitaEsattorePage> {
                     value: sceltaFlag == 'NON_LAVORATO',
                     onChanged: invio
                         ? null
-                        : (_) => setSheetState(() => sceltaFlag = 'NON_LAVORATO'),
+                        : (bool? v) => setSheetState(() => sceltaFlag = 'NON_LAVORATO'),
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
@@ -221,36 +254,36 @@ class NonConformitaEsattorePageState extends State<NonConformitaEsattorePage> {
 
   @override
   Widget build(BuildContext context) {
-    const List<double> larghezze = [110.0, 155.0, 92.0, 46.0];
-    const List<String> titoli = ['Locale', 'Problema', 'Stato', 'Data'];
-    final double larghezzaTotale = larghezze.fold<double>(0.0, (a, b) => a + b);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Non Conformità'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: caricaNonConformita,
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: caricamento
-            ? const Center(child: CircularProgressIndicator())
-            : errore != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(errore!, textAlign: TextAlign.center),
-                    ),
-                  )
-                : elenco.isEmpty
-                    ? const Center(
-                        child: Text('Nessuna non conformità aperta per i tuoi locali.'),
-                      )
-                    : Column(
+    const List<double> larghezze = <double>[102.0, 145.0, 88.0, 68.0];
+const List titoli = ['Locale', 'Problema', 'Stato', 'Data'];
+final double larghezzaTotale =
+larghezze.fold(0.0, (double a, double b) => a + b);
+return Scaffold(
+appBar: AppBar(
+title: const Text('Non Conformità'),
+actions: [
+IconButton(
+icon: const Icon(Icons.refresh),
+onPressed: caricaNonConformita,
+),
+],
+),
+body: SafeArea(
+top: false,
+child: caricamento
+? const Center(child: CircularProgressIndicator())
+: errore != null
+? Center(
+child: Padding(
+padding: const EdgeInsets.all(16),
+child: Text(errore!, textAlign: TextAlign.center),
+),
+)
+: elenco.isEmpty
+? const Center(
+child: Text('Nessuna non conformità aperta per i tuoi locali.'),
+)
+: Column(
 crossAxisAlignment: CrossAxisAlignment.stretch,
 children: [
 Container(
@@ -272,7 +305,7 @@ Container(
 color: Colors.indigo.shade50,
 padding: const EdgeInsets.symmetric(vertical: 7),
 child: Row(
-children: List.generate(titoli.length, (i) {
+children: List.generate(titoli.length, (int i) {
 return SizedBox(
 width: larghezze.elementAt(i),
 child: Padding(
@@ -293,9 +326,9 @@ const Divider(height: 1),
 Expanded(
 child: ListView.separated(
 itemCount: elenco.length,
-separatorBuilder: (context, index) =>
+separatorBuilder: (BuildContext context, int index) =>
 const Divider(height: 1),
-itemBuilder: (context, idx) {
+itemBuilder: (BuildContext context, int idx) {
 final nc = elenco.elementAt(idx);
 final bool lavorataNonChiusa =
 '${nc['stato'] ?? ''}'.toUpperCase() ==
