@@ -230,14 +230,33 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
                       ),
                     );
                   }),
-                  moduloCard('Maturato', Icons.payments, Colors.green, () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (BuildContext ctx) => const MaturatoPage(),
-    ),
-  );
-}),
+                  
+                 FutureBuilder<Map<String, dynamic>?>(
+                  future: Supabase.instance.client.auth.currentUser?.email == null
+                      ? Future.value(null)
+                      : Supabase.instance.client
+                          .from('utenti_autorizzazioni')
+                          .select('is_super_admin, puo_vedere_maturato, puo_caricare_maturato')
+                          .ilike('email', Supabase.instance.client.auth.currentUser!.email!.trim())
+                          .maybeSingle(),
+                  builder: (context, snap) {
+                    final perm = snap.data;
+                    final puoVedereMaturato = perm != null &&
+                        (perm['is_super_admin'] == true ||
+                            perm['puo_vedere_maturato'] == true ||
+                            perm['puo_caricare_maturato'] == true);
+                    if (!puoVedereMaturato) return const SizedBox.shrink();
+                    return moduloCard('Maturato', Icons.payments, Colors.green, () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (BuildContext ctx) => const MaturatoPage(),
+                        ),
+                      );
+                    });
+                  },
+                ),
+                
 
                 if (puoDocumenti)
                   moduloCard('Documenti & Procedure', Icons.picture_as_pdf, Colors.redAccent, () {
@@ -248,6 +267,7 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
                       ),
                     );
                   }),
+                  
               ],
             ),
             const SizedBox(height: 20),

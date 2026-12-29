@@ -1059,12 +1059,21 @@ label: const Text('Elimina'),
 const Divider(height: 24),
 SwitchListTile(
   dense: true,
+  title: const Text('Visualizza Maturato'),
+  subtitle: const Text('Permette di aprire la pagina Maturato e vedere gli esattori'),
+  value: u['puo_vedere_maturato'] == true,
+  activeColor: Colors.teal,
+  onChanged: (v) => aggiornaPermesso(u['id'], 'puo_vedere_maturato', v),
+),
+SwitchListTile(
+  dense: true,
   title: const Text('Upload CSV Maturato'),
-  subtitle: const Text('Abilita il caricamento del file CSV su App e Web'),
+  subtitle: const Text('Abilita anche il caricamento del file CSV su App e Web'),
   value: u['puo_caricare_maturato'] == true,
   activeColor: Colors.teal,
   onChanged: (v) => aggiornaPermesso(u['id'], 'puo_caricare_maturato', v),
 ),
+
 
 Row(
 children: [
