@@ -112012,7 +112012,7 @@ l=A.b([],t.Y)
 k=0,a4=t.P
 case 7:b4=A
 s=10
-return A.j(m.ao("maturato_locali").fv("codice, locale, maturato, num_apparecchi, esattore, esattore_rif").I9(k,k+999),$async$xx)
+return A.j(m.ao("maturato_locali").fv("codice, locale, maturato_effettivo, num_apparecchi, esattore, esattore_rif").I9(k,k+999),$async$xx)
 case 10:j=b4.bm(b6,!0,a4)
 J.P2(l,j)
 if(J.b6(j)<1000){s=9
@@ -112025,7 +112025,7 @@ a5=t.i
 i=A.v(a4,a5)
 h=A.v(a4,a5)
 for(a4=l,a5=a4.length,a6=0;a6<a4.length;a4.length===a5||(0,A.C)(a4),++a6){g=a4[a6]
-f=n.atL(J.bW(g,"maturato"))
+f=n.atL(J.bW(g,"maturato_effettivo"))
 a3.b=a3.b+f
 a3.a=a3.a+n.asn(J.bW(g,"num_apparecchi"))
 a7=J.bW(g,"locale")
@@ -112085,7 +112085,7 @@ p=this.XG(p.b)
 j.push(new A.a6(B.jR,A.aD(A.b([q,B.iG,new A.p5(1,B.fo,o,n),B.b6,A.u(p,n,n,n,n,new A.w(!0,c,n,n,n,n,12,B.a1,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n),n,n,n)],k),B.n,B.j,B.l,0,n),n))}return A.cb(n,A.aI(j,B.V,B.j,B.l),B.v,n,n,new A.cg(B.hv,n,l,m,n,n,B.af),n,n,n,B.fg,n,n,340)},
 I(a){var s=this,r=null,q=t.p,p=A.b([A.aD(A.b([B.QX,B.b6,B.adV,B.c5,A.c6(r,r,B.cq,r,r,s.gajk(),r,r,r)],q),B.n,B.j,B.l,0,r),B.a_],q)
 if(s.d)p.push(B.Kd)
-else B.b.N(p,A.b([A.dC(B.av,A.b([s.Nl("Totale Maturato",s.XG(s.e),B.nS,B.mj),s.Nl("Totale Macchine",""+s.f,B.fr,B.rN),s.Nl("Numero Locali",""+s.r,B.QA,B.rL)],q),B.aY,12,12),B.bo,A.dC(B.av,A.b([s.Wk("Top 5 Locali per Maturato",s.w,B.rs),s.Wk("Top 5 Esattori per Maturato",s.x,B.rF)],q),B.aY,12,16)],q))
+else B.b.N(p,A.b([A.dC(B.av,A.b([s.Nl("Totale Maturato Effettivo",s.XG(s.e),B.nS,B.mj),s.Nl("Totale Macchine",""+s.f,B.fr,B.rN),s.Nl("Numero Locali",""+s.r,B.QA,B.rL)],q),B.aY,12,12),B.bo,A.dC(B.av,A.b([s.Wk("Top 5 Locali per Maturato Effettivo",s.w,B.rs),s.Wk("Top 5 Esattori per Maturato Effettivo",s.x,B.rF)],q),B.aY,12,16)],q))
 return A.d5(new A.a6(B.bl,A.aI(p,B.V,B.j,B.l),r),r,r,1,r)}}
 A.aKy.prototype={
 $1(a){return"."},

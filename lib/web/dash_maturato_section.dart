@@ -51,7 +51,7 @@ class _DashMaturatoSectionState extends State<DashMaturatoSection> {
         final blocco = List<Map<String, dynamic>>.from(
           await sb
               .from('maturato_locali')
-              .select('codice, locale, maturato, num_apparecchi, esattore, esattore_rif')
+              .select('codice, locale, maturato_effettivo, num_apparecchi, esattore, esattore_rif')
               .range(off, off + 999),
         );
         righe.addAll(blocco);
@@ -64,7 +64,7 @@ class _DashMaturatoSectionState extends State<DashMaturatoSection> {
       final Map<String, double> perEsattore = {};
 
       for (final r in righe) {
-        final mat = _num(r['maturato']);
+        final mat = _num(r['maturato_effettivo']);
         totMat += mat;
         totMac += _intero(r['num_apparecchi']);
 
@@ -180,14 +180,14 @@ class _DashMaturatoSectionState extends State<DashMaturatoSection> {
             const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
           else ...[
             Wrap(spacing: 12, runSpacing: 12, children: [
-              _riquadroKpi('Totale Maturato', _euro(_totaleMaturato), Icons.payments, Colors.teal.shade700),
+              _riquadroKpi('Totale Maturato Effettivo', _euro(_totaleMaturato), Icons.payments, Colors.teal.shade700),
               _riquadroKpi('Totale Macchine', '$_totaleMacchine', Icons.casino, Colors.indigo.shade700),
               _riquadroKpi('Numero Locali', '$_numeroLocali', Icons.store, Colors.deepOrange.shade700),
             ]),
             const SizedBox(height: 16),
             Wrap(spacing: 16, runSpacing: 12, children: [
-              _classificaTop5('Top 5 Locali per Maturato', _topLocali, Colors.indigo.shade800),
-              _classificaTop5('Top 5 Esattori per Maturato', _topEsattori, Colors.teal.shade800),
+              _classificaTop5('Top 5 Locali per Maturato Effettivo', _topLocali, Colors.indigo.shade800),
+              _classificaTop5('Top 5 Esattori per Maturato Effettivo', _topEsattori, Colors.teal.shade800),
             ]),
           ],
         ]),
