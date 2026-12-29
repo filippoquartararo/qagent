@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'foto_zoom_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../main.dart';
+import 'foto_zoom_dialog.dart';
 import 'web_dashboard_widgets.dart';
-import 'web_login_page.dart';
 import 'web_permessi_page.dart';
 import 'web_sezioni_extra.dart';
 import 'web_controlli_nc_page.dart';
@@ -12,11 +12,7 @@ import 'web_dr31_archivio_page.dart';
 import 'web_documenti_page.dart';
 import 'web_anagrafica_clienti_page.dart';
 import 'web_anagrafica_fornitori_page.dart';
-import 'web_anagrafica_fornitori_page.dart';
 import 'web_maturato_upload_page.dart';
-
-
-
 
 class WebPortalPage extends StatefulWidget {
   final Map<String, dynamic> profiloUtente;
@@ -34,6 +30,11 @@ class WebPortalPageState extends State<WebPortalPage> {
   bool loading = false;
 
   bool get isSuperAdmin => widget.profiloUtente['is_super_admin'] == true;
+  bool get puoMaturato =>
+      isSuperAdmin ||
+      widget.profiloUtente['puo_vedere_maturato'] == true ||
+      widget.profiloUtente['puo_caricare_maturato'] == true;
+
   String livello(String col) =>
       isSuperAdmin ? 'scrittura' : (widget.profiloUtente[col] ?? 'nessuno').toString();
 
@@ -49,6 +50,7 @@ class WebPortalPageState extends State<WebPortalPage> {
         .from('controllo_automezzo')
         .select()
         .order('id', ascending: false);
+    if (!mounted) return;
     setState(() {
       mezzi = List<Map<String, dynamic>>.from(res);
       loading = false;
@@ -210,10 +212,11 @@ class WebPortalPageState extends State<WebPortalPage> {
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () async {
+              final navigator = Navigator.of(context);
               await Supabase.instance.client.auth.signOut();
               if (!mounted) return;
-              Navigator.pushReplacement(
-                  context, MaterialPageRoute(builder: (_) => const WebLoginPage()));
+              navigator.pushReplacement(
+                  MaterialPageRoute(builder: (_) => const LoginUnicoPage()));
             },
           )
         ],
@@ -246,14 +249,14 @@ class WebPortalPageState extends State<WebPortalPage> {
                               voceMenu(
                                   icona: Icons.history,
                                   titolo: 'Assegnazioni & Storico',
-                                  codice: 'mezzi_assegnazioni',
-                                  isSottoVoce: true),
-                              voceMenu(
-                                  icona: Icons.speed,
-                                  titolo: 'Rilevazioni Km & Consumi',
-                                  codice: 'mezzi_km',
-                                  isSottoVoce: true),
-                              voceMenu(
+codice: 'mezzi_assegnazioni',
+isSottoVoce: true),
+voceMenu(
+icona: Icons.speed,
+titolo: 'Rilevazioni Km & Consumi',
+codice: 'mezzi_km',
+isSottoVoce: true),
+voceMenu(
 icona: Icons.build,
 titolo: 'Manutenzioni & Fatture',
 codice: 'mezzi_manutenzioni',
@@ -270,7 +273,6 @@ icona: Icons.fact_check_outlined,
 titolo: 'Verbali Controllo App',
 codice: 'mezzi_verbali',
 isSottoVoce: true),
-
 ],
 )
 : voceMenu(
@@ -340,39 +342,38 @@ titolo: 'Controlli',
 codice: 'controlli_esercenti',
 coloreIcona: Colors.indigo,
 ),
+if (puoMaturato) ...[
+if (!isSuperAdmin) const Divider(),
+voceMenu(
+icona: Icons.payments,
+titolo: 'Maturato',
+codice: 'maturato_upload',
+coloreIcona: Colors.green,
+),
+],
 if (isSuperAdmin) ...[
 const Divider(),
 voceMenu(
-    icona: Icons.contacts,
-    titolo: 'Anagrafiche',
-    codice: 'anag_clienti',
-    coloreIcona: Colors.teal),
+icona: Icons.contacts,
+titolo: 'Anagrafiche',
+codice: 'anag_clienti',
+coloreIcona: Colors.teal),
 voceMenu(
-    icona: Icons.storefront,
-    titolo: 'Clienti',
-    codice: 'anag_clienti',
-    isSottoVoce: true),
+icona: Icons.storefront,
+titolo: 'Clienti',
+codice: 'anag_clienti',
+isSottoVoce: true),
 voceMenu(
-    icona: Icons.build_outlined,
-    titolo: 'Fornitori',
-    codice: 'anag_fornitori',
-    isSottoVoce: true),
-
-voceMenu(
-  icona: Icons.payments,
-  titolo: 'Caricamento Maturato',
-  codice: 'maturato_upload',
-  coloreIcona: Colors.green,
-),
-
-
+icona: Icons.build_outlined,
+titolo: 'Fornitori',
+codice: 'anag_fornitori',
+isSottoVoce: true),
 if (livello('perm_documenti') != 'nessuno')
-  voceMenu(
-      icona: Icons.picture_as_pdf,
-      titolo: 'Documenti & Mansionari',
-      codice: 'documenti',
-      coloreIcona: Colors.redAccent),
-
+voceMenu(
+icona: Icons.picture_as_pdf,
+titolo: 'Documenti & Mansionari',
+codice: 'documenti',
+coloreIcona: Colors.redAccent),
 voceMenu(
 icona: Icons.admin_panel_settings,
 titolo: 'Gestione Permessi',
@@ -404,26 +405,22 @@ padding: EdgeInsets.all(20),
 child: RegiaDomandeWeb(),
 )
 : sezione == 'anag_clienti'
-    ? const WebAnagraficaClientiPage()
+? const WebAnagraficaClientiPage()
 : sezione == 'anag_fornitori'
-    ? const WebAnagraficaFornitoriPage()
-
-: sezione == 'maturato_upload'
-    ? const WebMaturatoUploadPage()
-
-
+? const WebAnagraficaFornitoriPage()
+: sezione == 'maturato_upload' && puoMaturato
+? const WebMaturatoUploadPage()
 : sezione == 'documenti'
-    ? const WebDocumentiPage()
-
-
+? const WebDocumentiPage()
 : sezione == 'mezzi_dr31'
-    ? const WebDr31ArchivioPage()
+? const WebDr31ArchivioPage()
 : sezione == 'mezzi_verbali'
 ? buildTabellaAutomezzi()
 : sezione.startsWith('mezzi_')
 ? ParcoAutomezziPage(
 key: ValueKey(sezione),
-sottoSezione: sezione.replaceFirst('mezzi_', ''),
+sottoSezione:
+sezione.replaceFirst('mezzi_', ''),
 puoScrivere: puoScrivereParco,
 isSuperAdmin: isSuperAdmin,
 )
@@ -452,7 +449,8 @@ colonne: const [
 ],
 isSuperAdmin: isSuperAdmin,
 puoScrivere:
-livello('perm_controlli_locali') == 'scrittura',
+livello('perm_controlli_locali') ==
+'scrittura',
 )
 : sezione == 'controlli_awp'
 ? SezioneGenericaWeb(
@@ -492,8 +490,10 @@ livello('perm_controlli_locali') ==
 )
 : sezione == 'controlli_dr15'
 ? SezioneGenericaWeb(
-titolo: 'Interviste Soddisfazione DR 15',
-tabella: 'intervista_soddisfazione',
+titolo:
+'Interviste Soddisfazione DR 15',
+tabella:
+'intervista_soddisfazione',
 colonne: const [
 'id',
 'operatore',
@@ -518,8 +518,10 @@ livello('perm_soddisfazione') ==
 )
 : sezione == 'controlli_cassa'
 ? SezioneGenericaWeb(
-titolo: 'Verifiche Fondo Cassa',
-tabella: 'verifica_fondo_cassa',
+titolo:
+'Verifiche Fondo Cassa',
+tabella:
+'verifica_fondo_cassa',
 colonne: const [
 'id',
 'operatore',
@@ -535,20 +537,25 @@ colonne: const [
 'ricevi_report_maturato',
 'note'
 ],
-isSuperAdmin: isSuperAdmin,
+isSuperAdmin:
+isSuperAdmin,
 puoScrivere:
 livello('perm_fondo_cassa') ==
 'scrittura',
 )
-: DashboardGraficiMezzi(mezzi: mezzi),
+: DashboardGraficiMezzi(
+mezzi: mezzi),
 ),
 ],
 ),
 );
 }
 Widget buildTabellaAutomezzi() {
+const List larghezze = [125.0, 90.0, 145.0, 75.0, 110.0, 105.0];
+const List titoli = ['Data', 'Targa', 'Driver', 'Km', 'Carrozzeria', 'Azioni'];
+final double larghezzaTotale = larghezze.fold(0.0, (a, b) => a + b);
 return Padding(
-padding: const EdgeInsets.all(20),
+padding: const EdgeInsets.all(16),
 child: Column(
 crossAxisAlignment: CrossAxisAlignment.stretch,
 children: [
@@ -574,46 +581,135 @@ label: const Text('ESPORTA EXCEL (CSV)'),
 IconButton(icon: const Icon(Icons.refresh), onPressed: caricaMezzi),
 ],
 ),
-const SizedBox(height: 16),
+const SizedBox(height: 12),
 Expanded(
 child: SingleChildScrollView(
-child: DataTable(
-headingRowColor: WidgetStateProperty.all(Colors.indigo.shade50),
-columns: const [
-DataColumn(label: Text('Data')),
-DataColumn(label: Text('Targa')),
-DataColumn(label: Text('Driver')),
-DataColumn(label: Text('Km')),
-DataColumn(label: Text('Carrozzeria')),
-DataColumn(label: Text('Azioni')),
-],
-rows: mezziFiltrati.map((m) {
-final danni =
-(m['descrizione_danni_carrozzeria'] ?? '').toString().trim().isNotEmpty;
+scrollDirection: Axis.horizontal,
+child: SizedBox(
+width: larghezzaTotale,
+child: Column(
+children: [
+Container(
+color: Colors.indigo.shade50,
+padding: const EdgeInsets.symmetric(vertical: 8),
+child: Row(
+children: List.generate(titoli.length, (i) {
+return SizedBox(
+width: larghezze.elementAt(i),
+child: Padding(
+padding: const EdgeInsets.symmetric(horizontal: 6),
+child: Text(
+titoli.elementAt(i),
+style: const TextStyle(
+fontSize: 12,
+fontWeight: FontWeight.bold,
+),
+),
+),
+);
+}),
+),
+),
+const Divider(height: 1),
+Expanded(
+child: ListView.separated(
+itemCount: mezziFiltrati.length,
+separatorBuilder: (context, index) => const Divider(height: 1),
+itemBuilder: (context, idx) {
+final m = mezziFiltrati.elementAt(idx);
+final danni = (m['descrizione_danni_carrozzeria'] ?? '')
+.toString()
+.trim()
+.isNotEmpty;
 String dataFormattata = '${m['informazioni_cronologiche'] ?? '-'}';
 final parsed = DateTime.tryParse(dataFormattata);
 if (parsed != null) {
 final loc = parsed.toLocal();
 dataFormattata =
-'${loc.day.toString().padLeft(2, '0')}/${loc.month.toString().padLeft(2, '0')}/${loc.year} ${loc.hour.toString().padLeft(2, '0')}.${loc.minute.toString().padLeft(2, '0')}.${loc.second.toString().padLeft(2, '0')}';
+'${loc.day.toString().padLeft(2, '0')}/${loc.month.toString().padLeft(2, '0')}/${loc.year} ${loc.hour.toString().padLeft(2, '0')}.${loc.minute.toString().padLeft(2, '0')}';
 }
-return DataRow(
-cells: [
-DataCell(Text(dataFormattata)),
-DataCell(Text('${m['targa'] ?? '-'}',
-style: const TextStyle(fontWeight: FontWeight.bold))),
-DataCell(Text('${m['driver'] ?? '-'}')),
-DataCell(Text('${m['km'] ?? '-'}')),
-DataCell(Chip(
-label: Text(danni ? 'Danni' : '${m['carrozzeria'] ?? 'OK'}'),
-backgroundColor: danni ? Colors.orange.shade100 : Colors.green.shade100,
-)),
-DataCell(Row(
+return Padding(
+padding: const EdgeInsets.symmetric(vertical: 4),
+child: Row(
 children: [
-TextButton(onPressed: () => apriScheda(m), child: const Text('Scheda')),
+SizedBox(
+width: larghezze.elementAt(0),
+child: Padding(
+padding: const EdgeInsets.symmetric(horizontal: 6),
+child: Text(dataFormattata, style: const TextStyle(fontSize: 12)),
+),
+),
+SizedBox(
+width: larghezze.elementAt(1),
+child: Padding(
+padding: const EdgeInsets.symmetric(horizontal: 6),
+child: Text(
+'${m['targa'] ?? '-'}',
+style: const TextStyle(
+fontSize: 12,
+fontWeight: FontWeight.bold,
+),
+),
+),
+),
+SizedBox(
+width: larghezze.elementAt(2),
+child: Padding(
+padding: const EdgeInsets.symmetric(horizontal: 6),
+child: Text(
+'${m['driver'] ?? '-'}',
+style: const TextStyle(fontSize: 12),
+),
+),
+),
+SizedBox(
+width: larghezze.elementAt(3),
+child: Padding(
+padding: const EdgeInsets.symmetric(horizontal: 6),
+child: Text(
+'${m['km'] ?? '-'}',
+style: const TextStyle(fontSize: 12),
+),
+),
+),
+SizedBox(
+width: larghezze.elementAt(4),
+child: Padding(
+padding: const EdgeInsets.symmetric(horizontal: 6),
+child: Container(
+padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+decoration: BoxDecoration(
+color: danni
+? Colors.orange.shade100
+: Colors.green.shade100,
+borderRadius: BorderRadius.circular(10),
+),
+child: Text(
+danni ? 'Danni' : '${m['carrozzeria'] ?? 'OK'}',
+style: const TextStyle(fontSize: 11),
+overflow: TextOverflow.ellipsis,
+),
+),
+),
+),
+SizedBox(
+width: larghezze.elementAt(5),
+child: Row(
+children: [
+TextButton(
+style: TextButton.styleFrom(
+padding: const EdgeInsets.symmetric(horizontal: 6),
+minimumSize: Size.zero,
+tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+),
+onPressed: () => apriScheda(m),
+child: const Text('Scheda', style: TextStyle(fontSize: 12)),
+),
 if (isSuperAdmin)
 IconButton(
-icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+padding: EdgeInsets.zero,
+constraints: const BoxConstraints(),
+icon: const Icon(Icons.delete, color: Colors.red, size: 18),
 onPressed: () async {
 await Supabase.instance.client
 .from('controllo_automezzo')
@@ -623,10 +719,16 @@ caricaMezzi();
 },
 ),
 ],
-)),
+),
+),
 ],
+),
 );
-}).toList(),
+},
+),
+),
+],
+),
 ),
 ),
 ),
