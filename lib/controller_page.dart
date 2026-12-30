@@ -33,9 +33,8 @@ class DashboardControllerPageState extends State<DashboardControllerPage> {
   }
 
   bool isFinestraKmValida(DateTime oggi) {
-    final ultimoGiornoMese = DateTime(oggi.year, oggi.month + 1, 0).day;
-    final inizioApertura = ultimoGiornoMese < 30 ? ultimoGiornoMese : 30;
-    return oggi.day >= inizioApertura || oggi.day <= 2;
+       return oggi.day >= 1;
+ 
   }
 
   ({int mese, int anno}) periodoRiferimento(DateTime oggi) {

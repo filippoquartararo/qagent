@@ -1,3 +1,4 @@
+import 'web_vista_controlli_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -351,13 +352,21 @@ codice: 'maturato_upload',
 coloreIcona: Colors.green,
 ),
 ],
+if (isSuperAdmin || livello('perm_copertura_2026') != 'nessuno')
+  voceMenu(
+    icona: Icons.table_view,
+    titolo: 'Vista Controlli',
+    codice: 'vista_controlli',
+  ),
 if (isSuperAdmin) ...[
-const Divider(),
-voceMenu(
-icona: Icons.contacts,
-titolo: 'Anagrafiche',
-codice: 'anag_clienti',
-coloreIcona: Colors.teal),
+  const Divider(),
+  voceMenu(
+    icona: Icons.contacts,
+    titolo: 'Anagrafiche',
+    codice: 'anag_clienti',
+    coloreIcona: Colors.teal,
+  ),
+
 voceMenu(
 icona: Icons.storefront,
 titolo: 'Clienti',
@@ -404,6 +413,8 @@ child: CoperturaControlli2026Web(),
 padding: EdgeInsets.all(20),
 child: RegiaDomandeWeb(),
 )
+:sezione == 'vista_controlli'
+    ? WebVistaControlliPage(isSuperAdmin: isSuperAdmin)
 : sezione == 'anag_clienti'
 ? const WebAnagraficaClientiPage()
 : sezione == 'anag_fornitori'

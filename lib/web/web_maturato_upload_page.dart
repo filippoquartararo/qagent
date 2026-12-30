@@ -18,6 +18,8 @@ class _ColonnaExtra {
 const List<_ColonnaExtra> _colonneExtraDisponibili = [
   _ColonnaExtra(chiave: 'codice', etichetta: 'Codice'),
   _ColonnaExtra(chiave: 'zona', etichetta: 'Zona'),
+  _ColonnaExtra(chiave: 'delta_in', etichetta: 'Delta IN', isEuro: true),
+  _ColonnaExtra(chiave: 'delta_in', etichetta: 'Delta IN', isEuro: true),
   _ColonnaExtra(chiave: 'localita', etichetta: 'Località'),
   _ColonnaExtra(chiave: 'provincia', etichetta: 'Provincia'),
   _ColonnaExtra(chiave: 'indirizzo', etichetta: 'Indirizzo'),

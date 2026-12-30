@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dr31_cambio_mezzo_page.dart';
+import 'notifiche_km_service.dart';
+
 
 class MioAutomezzoPage extends StatefulWidget {
   final String nomeOperatore;
@@ -44,16 +46,16 @@ class MioAutomezzoPageState extends State<MioAutomezzoPage> {
   }
 
   bool isFinestraKmValida(DateTime oggi) {
-    final ultimoGiornoMese = DateTime(oggi.year, oggi.month + 1, 0).day;
-    final inizioApertura = ultimoGiornoMese < 30 ? ultimoGiornoMese : 30;
-    return oggi.day >= inizioApertura || oggi.day <= 2;
+       return oggi.day >= 1;
+ 
   }
 
-  ({int mese, int anno}) periodoRiferimento(DateTime oggi) {
-    final int mese = oggi.day <= 2 ? (oggi.month == 1 ? 12 : oggi.month - 1) : oggi.month;
-    final int anno = (oggi.day <= 2 && oggi.month == 1) ? oggi.year - 1 : oggi.year;
+    ({int mese, int anno}) periodoRiferimento(DateTime oggi) {
+    final int mese = oggi.month == 1 ? 12 : oggi.month - 1;
+    final int anno = oggi.month == 1 ? oggi.year - 1 : oggi.year;
     return (mese: mese, anno: anno);
   }
+
 
   bool kmPeriodoGiaInseriti(DateTime oggi) {
     final rif = periodoRiferimento(oggi);
@@ -322,6 +324,8 @@ setDialogState(() => salvataggio = true);
 final ok = await salvaRilevazioneSuDb(mezzo, km, rif.mese, rif.anno);
 if (!mounted) return;
 if (ok) {
+  await NotificheKmService.segnaKmMeseInseriti();
+  if (!mounted) return;
 Navigator.pop(ctx);
 caricaDatiVeicoli();
 } else {
@@ -385,7 +389,7 @@ kmCtrl.clear();
 ScaffoldMessenger.of(context).showSnackBar(
 const SnackBar(
 content: Text(
-'Dato non registrato: la rilevazione Km mensile è aperta solo dal 30 al 2 di ogni mese.',
+'Dato non registrato: la rilevazione Km mensile è aperta dal 1° di ogni mese fino all\'inserimento.',
 ),
 backgroundColor: Colors.orange,
 duration: Duration(seconds: 4),
@@ -398,6 +402,7 @@ setState(() => invioKm = true);
 final ok = await salvaRilevazioneSuDb(mezzo, km, rif.mese, rif.anno);
 if (mounted) setState(() => invioKm = false);
 if (ok) {
+ await NotificheKmService.segnaKmMeseInseriti(); 
 kmCtrl.clear();
 caricaDatiVeicoli();
 }
@@ -538,8 +543,8 @@ Text(
 giaInviati
 ? 'Chilometri del periodo già registrati per questa targa.'
 : finestraAperta
-? 'Finestra attiva (dal 30 al 2 del mese): puoi inviare i km.'
-: 'Raccolta mensile attiva solo dal 30 al 2 di ogni mese.',
+? 'Finestra attiva dal 1° del mese: inserisci i km.'
+: 'Raccolta mensile attiva dal 1° di ogni mese fino all\'inserimento',
 style: TextStyle(
 fontSize: 12,
 color: (finestraAperta || giaInviati)
