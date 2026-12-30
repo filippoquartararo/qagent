@@ -161,6 +161,28 @@ class _WebVistaControlliPageState extends State<WebVistaControlliPage> {
   }
 
   @override
+   Widget _cella(String testo, {bool header = false}) {
+    return Container(
+      width: 160,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        border: Border(
+          right: BorderSide(color: Colors.grey.shade300, width: 0.6),
+        ),
+      ),
+      child: Text(
+        testo,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: header ? FontWeight.bold : FontWeight.normal,
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final q = ricerca.trim().toLowerCase();
     final filtrate = q.isEmpty
@@ -169,6 +191,7 @@ class _WebVistaControlliPageState extends State<WebVistaControlliPage> {
             .where((r) => kColonneVistaControlli
                 .any((c) => '${r[c] ?? ''}'.toLowerCase().contains(q)))
             .toList();
+    final larghezzaTotale = kColonneVistaControlli.length * 160.0;
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -202,21 +225,40 @@ class _WebVistaControlliPageState extends State<WebVistaControlliPage> {
         Expanded(
           child: loading
               ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
+              : Scrollbar(
+                  thumbVisibility: true,
                   child: SingleChildScrollView(
-                    child: DataTable(
-                      columns: [
-                        for (final c in kColonneVistaControlli)
-                          DataColumn(label: Text(c)),
-                      ],
-                      rows: [
-                        for (final r in filtrate.take(200))
-                          DataRow(cells: [
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: larghezzaTotale,
+                      child: Column(children: [
+                        Container(
+                          color: Colors.grey.shade200,
+                          child: Row(children: [
                             for (final c in kColonneVistaControlli)
-                              DataCell(Text('${r[c] ?? ''}')),
+                              _cella(c, header: true),
                           ]),
-                      ],
+                        ),
+                        const Divider(height: 1),
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: filtrate.length,
+                            itemBuilder: (_, idx) {
+                              final r = filtrate[idx];
+                              return Container(
+                                color: idx.isEven
+                                    ? Colors.white
+                                    : Colors.grey.shade50,
+                                decoration: null,
+                                child: Row(children: [
+                                  for (final c in kColonneVistaControlli)
+                                    _cella('${r[c] ?? ''}'),
+                                ]),
+                              );
+                            },
+                          ),
+                        ),
+                      ]),
                     ),
                   ),
                 ),
@@ -225,3 +267,4 @@ class _WebVistaControlliPageState extends State<WebVistaControlliPage> {
     );
   }
 }
+

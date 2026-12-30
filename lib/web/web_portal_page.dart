@@ -335,6 +335,14 @@ titolo: 'Regia Domande & NC',
 codice: 'controlli_regia',
 coloreIcona: Colors.teal,
 isSottoVoce: true),
+if (isSuperAdmin || livello('perm_copertura_2026') != 'nessuno')
+  voceMenu(
+    icona: Icons.table_view,
+    titolo: 'Vista Controlli',
+    codice: 'vista_controlli',
+    isSottoVoce: true,
+  ),
+
 ],
 )
 : voceMenu(
@@ -352,12 +360,7 @@ codice: 'maturato_upload',
 coloreIcona: Colors.green,
 ),
 ],
-if (isSuperAdmin || livello('perm_copertura_2026') != 'nessuno')
-  voceMenu(
-    icona: Icons.table_view,
-    titolo: 'Vista Controlli',
-    codice: 'vista_controlli',
-  ),
+
 if (isSuperAdmin) ...[
   const Divider(),
   voceMenu(
