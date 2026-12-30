@@ -6,6 +6,8 @@ import 'controller_page.dart';
 import 'mobile/aree_esterne_page.dart';
 import 'mobile/notifiche_km_service.dart';
 import 'web/web_portal_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -128,6 +130,12 @@ class LoginUnicoPageState extends State<LoginUnicoPage> {
     }
     if (mounted) {
       setState(() => verificaSessione = false);
+          if (emailCtrl.text.trim().isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      final salvata = prefs.getString('ultimo_utente_qagent') ?? '';
+      if (salvata.isNotEmpty) emailCtrl.text = salvata;
+    }
+
     }
   }
 
@@ -135,6 +143,8 @@ class LoginUnicoPageState extends State<LoginUnicoPage> {
     final input = emailCtrl.text.trim().toLowerCase();
     final p = passCtrl.text.trim();
     if (input.isEmpty || p.isEmpty) {
+         final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('ultimo_utente_qagent', input); 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Inserisci Email Aziendale e Password'),
