@@ -45,6 +45,14 @@ class _WebVistaControlliPageState extends State<WebVistaControlliPage> {
   bool uploading = false;
   String ricerca = '';
   String stato = '';
+    final ScrollController _scrollOrizzontale = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollOrizzontale.dispose();
+    super.dispose();
+  }
+
 
   @override
   void initState() {
@@ -225,10 +233,14 @@ class _WebVistaControlliPageState extends State<WebVistaControlliPage> {
         Expanded(
           child: loading
               ? const Center(child: CircularProgressIndicator())
-              : Scrollbar(
+                              : Scrollbar(
+                  controller: _scrollOrizzontale,
                   thumbVisibility: true,
+                  interactive: true,
                   child: SingleChildScrollView(
+                    controller: _scrollOrizzontale,
                     scrollDirection: Axis.horizontal,
+
                     child: SizedBox(
                       width: larghezzaTotale,
                       child: Column(children: [
