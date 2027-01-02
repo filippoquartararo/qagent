@@ -83,6 +83,41 @@ class ParcoAutomezziPageState extends State<ParcoAutomezziPage> {
       );
     }
   }
+
+    String _cercaKm = '';
+  bool _soloMancantiKm = false;
+
+  ({int anno, int mese}) get _periodoControlloKm {
+    final now = DateTime.now();
+    final p = DateTime(now.year, now.month - 1);
+    return (anno: p.year, mese: p.month);
+  }
+
+  int _kmDaRiga(Map<String, dynamic> x) {
+    final v = x['km_attuali'] ?? x['km_fine_mese'];
+    return v is num ? v.round() : (int.tryParse('$v') ?? 0);
+  }
+
+  int? _ultimoKmRilevato(String targa) {
+    final t = targa.trim().toUpperCase();
+    for (final x in rilevazioni) {
+      if ('${x['targa'] ?? ''}'.trim().toUpperCase() != t) continue;
+      final km = _kmDaRiga(x);
+      if (km > 0) return km;
+    }
+    return null;
+  }
+
+  bool _haRilevazionePeriodo(String targa) {
+    final t = targa.trim().toUpperCase();
+    final p = _periodoControlloKm;
+    return rilevazioni.any((x) =>
+        '${x['targa'] ?? ''}'.trim().toUpperCase() == t &&
+        int.tryParse('${x['anno']}') == p.anno &&
+        int.tryParse('${x['mese']}') == p.mese &&
+        _kmDaRiga(x) > 0);
+  }
+
   List<Map<String, dynamic>> get soloDriver =>
     utenti.where((u) => u['is_driver'] == true).toList();
 
@@ -926,22 +961,64 @@ return <String, dynamic>{
 'ha_app': ultimoCtrl.isNotEmpty,
 };
 }).toList();
+
+final pKm = _periodoControlloKm;
+    final etichettaPeriodo = '${pKm.mese.toString().padLeft(2, '0')}/${pKm.anno}';
+    final righeArricchite = righeCalcolate.map((r) {
+      final t = '${r['targa'] ?? ''}';
+      final kmRil = _ultimoKmRilevato(t);
+      final okMese = _haRilevazionePeriodo(t);
+      return {
+        ...r,
+        'km_attuali': kmRil ?? (r['km_attuali'] as int),
+        'ril_ok': okMese ? 1 : 0,
+      };
+    }).toList();
+    final nMancanti = righeArricchite.where((r) => r['ril_ok'] == 0).length;
+    final q = _cercaKm.trim().toLowerCase();
+    final righeVisibili = righeArricchite.where((r) {
+      if (_soloMancantiKm && r['ril_ok'] == 1) return false;
+      if (q.isEmpty) return true;
+      return '${r['targa']} ${r['driver']}'.toLowerCase().contains(q);
+    }).toList();
 return Column(
 children: [
-Row(
-children: [
-Text('Rilevazioni Mensili Anno $annoRilevazioni & Proiezione Rent',
-style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-const Spacer(),
-if (widget.puoScrivere)
-FilledButton.icon(
-style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075E54)),
-onPressed: apriDialogRilevazioneMensile,
-icon: const Icon(Icons.add_chart),
-label: const Text('INSERISCI RILEVAZIONE MESE'),
-),
-],
-),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('Rilevazioni Mensili Anno $annoRilevazioni & Proiezione Rent',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            SizedBox(
+              width: 220,
+              height: 36,
+              child: TextField(
+                decoration: const InputDecoration(
+                  hintText: 'Cerca targa o driver...',
+                  prefixIcon: Icon(Icons.search, size: 18),
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (v) => setState(() => _cercaKm = v),
+              ),
+            ),
+            FilterChip(
+              selected: _soloMancantiKm,
+              label: Text('Mancanti $etichettaPeriodo: $nMancanti'),
+              onSelected: (v) => setState(() => _soloMancantiKm = v),
+            ),
+            if (widget.puoScrivere)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075E54)),
+                onPressed: apriDialogRilevazioneMensile,
+                icon: const Icon(Icons.add_chart),
+                label: const Text('INSERISCI RILEVAZIONE MESE'),
+              ),
+          ],
+        ),
+
 const SizedBox(height: 12),
 Expanded(
 child: TabellaFissaWeb(
@@ -950,6 +1027,8 @@ ColonnaTabella(titolo: 'TARGA', larghezza: 95, chiaveSort: 'targa'),
 ColonnaTabella(titolo: 'DRIVER ATTUALE', larghezza: 185, chiaveSort: 'driver'),
 ColonnaTabella(
 titolo: 'KM ATTUALI', larghezza: 105, chiaveSort: 'km_attuali', numerica: true),
+                ColonnaTabella(titolo: 'RILEV. MESE', larghezza: 105, chiaveSort: 'ril_ok'),
+
 ColonnaTabella(
 titolo: 'MEDIA DRIVER',
 larghezza: 125,
@@ -971,7 +1050,8 @@ ColonnaTabella(titolo: 'CONSUMI ANNO', larghezza: 115, chiaveSort: 'consumi'),
 ColonnaTabella(
 titolo: 'CONGRUITÀ APP', larghezza: 155, chiaveSort: 'km_app', numerica: true),
 ],
-dati: righeCalcolate,
+ dati: righeVisibili,
+
 buildCelle: (r) {
 final kmContratto = r['km_contratto'] as int;
 final proiezione = r['proiezione'] as int;
@@ -985,6 +1065,20 @@ Text('${r['targa']}',
 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
 Text('${r['driver']}', style: const TextStyle(fontSize: 12)),
 Text('$kmDb', style: const TextStyle(fontSize: 12)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: r['ril_ok'] == 1
+                          ? Colors.green.shade100
+                          : Colors.orange.shade200,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      r['ril_ok'] == 1 ? 'OK $etichettaPeriodo' : 'MANCA',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+
 Text((r['media_driver'] as int) > 0 ? '${r['media_driver']} km/m' : '-',
 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
 Text(kmContratto > 0 ? '$kmContratto km' : '-',
